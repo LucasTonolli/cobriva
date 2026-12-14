@@ -33,6 +33,7 @@ O `docs/idea.md` é apenas registro histórico e **não** é normativo.
 - O **PrimeVue é a única biblioteca de componentes de UI**. Não instale nem use shadcn-vue (ou outra biblioteca de componentes). Se encontrar resquícios dele, remova-os.
 - **Sem Tailwind.** Os estilos vêm do tema do PrimeVue (preset com os tokens do styleguide) e de CSS próprio usando variáveis CSS desses tokens. Não use classes utilitárias do Tailwind nem reinstale o pacote.
 - **Ícones:** apenas `@primeicons/vue` (componentes Vue em SVG), importados individualmente. Não use outras bibliotecas de ícones, como as do starter kit. Ícones sem texto visível precisam de rótulo acessível.
+- **PrimeVue 5 sob a Community License.** A chave de licença vem de variável de ambiente e nunca vai para o repositório.
 - Postgres em todos os ambientes (local e testes incluídos). Neon em produção.
 - Autenticação do starter kit, reduzida a login, logout, troca de senha e autenticação em dois fatores. Sem cadastro público nem recuperação de senha por e-mail.
 - Fila com driver `database`. Agendador do Laravel.
@@ -49,6 +50,7 @@ O `docs/idea.md` é apenas registro histórico e **não** é normativo.
 - **Textos de interface:** português do Brasil.
 - **Idioma do código:** inglês para tudo (classes, métodos, variáveis, tabelas, colunas, rotas, nomes de casos de enums, testes e commits). **Exceção: os valores dos estados são em português**, conforme o `docs/architecture.md`. Exemplo: `case Pending = 'pendente';`, `case UnderReview = 'em_analise';`.
 - **WhatsApp:** sempre via a interface `WhatsAppGateway`. Nos testes, use o gateway _fake_ ou `Http::fake`. Nunca chame a Meta de verdade em testes.
+- **E-mail:** Mailable do Laravel com view Blade fixa. Nos testes, use `Mail::fake`. O canal de envio de cada cobrança está em `channel` (`whatsapp` ou `email`).
 - **Segredos:** apenas em variáveis de ambiente. Nunca em código, seeders ou logs.
 
 ## Comandos
