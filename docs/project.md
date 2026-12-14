@@ -1,7 +1,7 @@
 # Cobriva — Definição do Projeto
 
-> Versão 1.3 · 14/12/2026 · Status: **aprovada**
-> Documento derivado de `idea.md`, que permanece como registro da concepção original.
+> Versão 1.4 · 14/12/2026 · Status: **aprovada**
+> Documento derivado de `docs/idea.md`, que permanece como registro da concepção original.
 
 ## 1. Visão geral
 
@@ -30,7 +30,10 @@ Cobrar alguém manualmente exige lembrar a data, redigir a mensagem, gerar o có
 
 ### 5.1 Acesso
 
-- Login de um único usuário, com troca de senha e autenticação em dois fatores (herdadas do starter kit). Não há cadastro público, recuperação de senha por e-mail nem múltiplos usuários.
+- Login de um único usuário, com troca de senha e autenticação em dois fatores (herdadas do starter kit).
+- Não há cadastro público, recuperação de senha por e-mail, passkeys, edição de perfil, exclusão de conta nem múltiplos usuários.
+- Criação do usuário e recuperação de acesso (redefinir senha, desativar 2FA) são feitas por comando Artisan.
+- Após o login, o usuário vai para a lista de cobranças.
 
 ### 5.2 Configuração
 
@@ -191,14 +194,14 @@ São possibilidades, não compromissos:
 
 ## 13. Decisões técnicas
 
-| Tema              | Decisão                                                        |
-| ----------------- | -------------------------------------------------------------- |
-| Backend           | Laravel                                                        |
-| Frontend          | Inertia.js + Vue                                               |
-| Componentes de UI | PrimeVue, com tema derivado dos tokens do `styleguide.md`      |
-| Hospedagem        | Laravel Cloud                                                  |
-| Banco de dados    | Postgres: Neon em produção e Postgres local em desenvolvimento |
-| Agendamento       | Agendador nativo do Laravel Cloud, com hibernação desligada    |
+| Tema              | Decisão                                                                       |
+| ----------------- | ----------------------------------------------------------------------------- |
+| Backend           | Laravel                                                                       |
+| Frontend          | Inertia.js + Vue                                                              |
+| Componentes de UI | PrimeVue, com tema derivado dos tokens do `docs/styleguide.md` (sem Tailwind) |
+| Hospedagem        | Laravel Cloud                                                                 |
+| Banco de dados    | Postgres: Neon em produção e Postgres local em desenvolvimento                |
+| Agendamento       | Agendador nativo do Laravel Cloud, com hibernação desligada                   |
 
 - **Diretrizes de interface** (cores de estado, componentes, tom e formatos): definidas durante a implementação, não em documento prévio.
 
@@ -210,5 +213,8 @@ A arquitetura e o modelo de dados estão aprovados em `docs/architecture.md`.
 
 ## 14. Documentos relacionados
 
-- `idea.md`: concepção original (registro histórico, não alterar).
-- `styleguide.md`: referência visual (marca, tokens, tipografia e componentes). Não define telas nem escopo.
+- `docs/idea.md`: concepção original (registro histórico, não alterar).
+- `docs/styleguide.md`: fundamentos visuais (marca, cores, tipografia e espaçamento). Não define telas nem escopo.
+- `docs/architecture.md`: arquitetura e modelo de dados.
+- `docs/implementation-plan.md`: entregas e critérios de pronto.
+- `.ai/guidelines/cobriva.md`: diretrizes do projeto para agentes de IA, incluídas pelo Laravel Boost no `AGENTS.md` gerado.

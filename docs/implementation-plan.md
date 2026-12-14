@@ -52,9 +52,13 @@ E1, E2, E3 e E5 podem andar em paralelo depois da E0. **V1** é uma tarefa manua
 - Banco trocado para Postgres local e Pest configurado contra Postgres.
 - Inertia + Vue + PrimeVue, com tema inicial derivado dos tokens do `docs/styleguide.md`.
 - Autenticação do starter kit reduzida a login e logout, com limite de tentativas e sem cadastro público.
-- Comando Artisan para criar o único usuário.
-- Layout base autenticado com navegação para as áreas do MVP (as páginas podem estar vazias).
+- Comando Artisan para gerenciar o único usuário: criar, redefinir a senha e desativar o 2FA (recuperação de acesso).
+- Remover passkeys (rotas, tabela, componentes, pacote) e a página de perfil, incluindo a exclusão de conta. A migration de passkeys é apagada (nada foi implantado) e o banco local é recriado.
+- Layout base autenticado com navegação para as áreas do MVP (as páginas podem estar vazias). `/` e o destino pós-login levam à lista de cobranças, vazia até a E4. Senha e 2FA ficam em `/settings/security`, e `/settings` fica reservado para a E1.
 - Timezone configurado conforme a D1 (armazenar em UTC, exibir em SP).
+- Tradução pt-BR com `lucascudo/laravel-pt-br-localization` (dev) e `APP_LOCALE=pt_BR`.
+- Gerenciador de pacotes: npm. Remover `pnpm-workspace.yaml`.
+- CI (`.github/workflows/tests.yml`) rodando os testes contra Postgres.
 - Deploy no Laravel Cloud com Neon, hibernação desligada e agendador e worker de fila habilitados (driver `database`).
 - **Laravel Boost** (já presente no projeto):
     - diretrizes do Cobriva em `.ai/guidelines/cobriva.md` (já redigidas no projeto, com a seção de comandos a completar nesta entrega);
@@ -65,6 +69,9 @@ E1, E2, E3 e E5 podem andar em paralelo depois da E0. **V1** é uma tarefa manua
 **Pronto quando:**
 
 - o login funciona local e em produção;
+- o comando de usuário cria, redefine a senha e desativa o 2FA, com testes;
+- o CI passa contra Postgres;
+- mensagens de autenticação e validação aparecem em pt-BR;
 - os testes de autenticação passam;
 - uma tarefa agendada de teste registra execução em produção;
 - não resta nenhuma referência ao shadcn-vue nem ao Tailwind no projeto (dependências, arquivos, classes ou imports), e o PrimeVue é a única biblioteca de componentes;

@@ -36,6 +36,9 @@ O `docs/idea.md` é apenas registro histórico e **não** é normativo.
 - Postgres em todos os ambientes (local e testes incluídos). Neon em produção.
 - Autenticação do starter kit, reduzida a login, logout, troca de senha e autenticação em dois fatores. Sem cadastro público nem recuperação de senha por e-mail.
 - Fila com driver `database`. Agendador do Laravel.
+- **Wayfinder** para rotas tipadas no frontend. Não escreva URLs à mão nos componentes Vue.
+- **npm** como gerenciador de pacotes JavaScript.
+- Traduções pt-BR via `lucascudo/laravel-pt-br-localization`. Textos novos de interface usam as funções de tradução do Laravel, não strings soltas no backend.
 - Pest para testes.
 
 ## Convenções
