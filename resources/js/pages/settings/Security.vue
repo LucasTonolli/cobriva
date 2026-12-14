@@ -1,120 +1,143 @@
 <script setup lang="ts">
-import { Form, Head } from '@inertiajs/vue3';
+import Spinner from '@primeicons/vue/spinner';
+import { Head, useForm } from '@inertiajs/vue3';
+import Button from 'primevue/button';
+import Password from 'primevue/password';
+import { computed } from 'vue';
+import type { InputHTMLAttributes } from 'vue';
 import SecurityController from '@/actions/App/Http/Controllers/Settings/SecurityController';
-import Heading from '@/components/Heading.vue';
 import InputError from '@/components/InputError.vue';
-import PasswordInput from '@/components/PasswordInput.vue';
-import { Button } from '@/components/ui/button';
-import { Label } from '@/components/ui/label';
-import { edit } from '@/routes/security';
-import type { Props as ManagePasskeysProps } from '@/components/ManagePasskeys.vue';
-import ManagePasskeys from '@/components/ManagePasskeys.vue';
-import type { Props as ManageTwoFactorProps } from '@/components/ManageTwoFactor.vue';
 import ManageTwoFactor from '@/components/ManageTwoFactor.vue';
+import type { Props as ManageTwoFactorProps } from '@/components/ManageTwoFactor.vue';
+import PageHeader from '@/components/PageHeader.vue';
+import SectionHeader from '@/components/SectionHeader.vue';
 
-// oxfmt-ignore
 type Props = {
     passwordRules: string;
-} & ManagePasskeysProps &
-    ManageTwoFactorProps;
+} & ManageTwoFactorProps;
 
 const props = defineProps<Props>();
 
-defineOptions({
-    layout: {
-        breadcrumbs: [
-            {
-                title: 'Security settings',
-                href: edit(),
-            },
-        ],
-    },
+/**
+ * Lets password managers generate passwords that follow the server rules.
+ */
+const newPasswordInputProps = computed(
+    () => ({ passwordrules: props.passwordRules }) as InputHTMLAttributes,
+);
+
+const form = useForm({
+    current_password: '',
+    password: '',
+    password_confirmation: '',
 });
+
+const submit = (): void => {
+    form.submit(SecurityController.update(), {
+        preserveScroll: true,
+        onSuccess: () => form.reset(),
+        onError: () => form.reset(),
+    });
+};
 </script>
 
 <template>
-    <Head title="Security settings" />
-
-    <h1 class="sr-only">Security settings</h1>
-
-    <div class="space-y-6">
-        <Heading
-            variant="small"
-            title="Update password"
-            description="Ensure your account is using a long, random password to stay secure"
+    <div class="security">
+        <Head title="Segurança" />
+        <PageHeader
+            title="Segurança"
+            description="Senha de acesso e autenticação em dois fatores."
         />
 
-        <Form
-            v-bind="SecurityController.update.form()"
-            :options="{
-                preserveScroll: true,
-            }"
-            reset-on-success
-            :reset-on-error="[
-                'password',
-                'password_confirmation',
-                'current_password',
-            ]"
-            class="space-y-6"
-            v-slot="{ errors, processing }"
-        >
-            <div class="grid gap-2">
-                <Label for="current_password">Current password</Label>
-                <PasswordInput
-                    id="current_password"
-                    name="current_password"
-                    class="mt-1 block w-full"
-                    autocomplete="current-password"
-                    placeholder="Current password"
-                />
-                <InputError :message="errors.current_password" />
-            </div>
+        <section class="security__section">
+            <SectionHeader
+                title="Trocar senha"
+                description="Use uma senha longa e aleatória para manter a conta segura."
+            />
 
-            <div class="grid gap-2">
-                <Label for="password">New password</Label>
-                <PasswordInput
-                    id="password"
-                    name="password"
-                    class="mt-1 block w-full"
-                    autocomplete="new-password"
-                    placeholder="New password"
-                    :passwordrules="props.passwordRules"
-                />
-                <InputError :message="errors.password" />
-            </div>
+            <form class="stack" novalidate @submit.prevent="submit">
+                <div class="field">
+                    <label for="current_password">Senha atual</label>
+                    <Password
+                        v-model="form.current_password"
+                        inputId="current_password"
+                        :feedback="false"
+                        toggleMask
+                        fluid
+                        autocomplete="current-password"
+                        :invalid="Boolean(form.errors.current_password)"
+                    />
+                    <InputError :message="form.errors.current_password" />
+                </div>
 
-            <div class="grid gap-2">
-                <Label for="password_confirmation">Confirm password</Label>
-                <PasswordInput
-                    id="password_confirmation"
-                    name="password_confirmation"
-                    class="mt-1 block w-full"
-                    autocomplete="new-password"
-                    placeholder="Confirm password"
-                    :passwordrules="props.passwordRules"
-                />
-                <InputError :message="errors.password_confirmation" />
-            </div>
+                <div class="field">
+                    <label for="password">Nova senha</label>
+                    <Password
+                        v-model="form.password"
+                        inputId="password"
+                        :feedback="false"
+                        toggleMask
+                        fluid
+                        autocomplete="new-password"
+                        :inputProps="newPasswordInputProps"
+                        :invalid="Boolean(form.errors.password)"
+                    />
+                    <InputError :message="form.errors.password" />
+                </div>
 
-            <div class="flex items-center gap-4">
-                <Button
-                    :disabled="processing"
-                    data-test="update-password-button"
-                >
-                    Save
-                </Button>
-            </div>
-        </Form>
+                <div class="field">
+                    <label for="password_confirmation"
+                        >Confirme a nova senha</label
+                    >
+                    <Password
+                        v-model="form.password_confirmation"
+                        inputId="password_confirmation"
+                        :feedback="false"
+                        toggleMask
+                        fluid
+                        autocomplete="new-password"
+                        :inputProps="newPasswordInputProps"
+                        :invalid="Boolean(form.errors.password_confirmation)"
+                    />
+                    <InputError :message="form.errors.password_confirmation" />
+                </div>
+
+                <div>
+                    <Button type="submit" :disabled="form.processing">
+                        <Spinner
+                            v-if="form.processing"
+                            class="icon-spin"
+                            aria-hidden="true"
+                        />
+                        Salvar senha
+                    </Button>
+                </div>
+            </form>
+        </section>
+
+        <ManageTwoFactor
+            class="security__section"
+            :can-manage-two-factor="canManageTwoFactor"
+            :requires-confirmation="requiresConfirmation"
+            :two-factor-enabled="twoFactorEnabled"
+        />
     </div>
-
-    <ManageTwoFactor
-        :canManageTwoFactor="canManageTwoFactor"
-        :requiresConfirmation="requiresConfirmation"
-        :twoFactorEnabled="twoFactorEnabled"
-    />
-
-    <ManagePasskeys
-        :canManagePasskeys="canManagePasskeys"
-        :passkeys="passkeys"
-    />
 </template>
+
+<style scoped>
+.security {
+    display: flex;
+    max-width: 36rem;
+    flex-direction: column;
+    gap: var(--cobriva-space-6);
+}
+
+.security__section {
+    display: flex;
+    flex-direction: column;
+    gap: var(--cobriva-space-4);
+    padding: var(--cobriva-space-6);
+    border: 1px solid var(--cobriva-border);
+    border-radius: var(--cobriva-radius-lg);
+    background: var(--cobriva-surface);
+}
+</style>

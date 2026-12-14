@@ -1,11 +1,13 @@
 <script setup lang="ts">
-import { Form } from '@inertiajs/vue3';
-import { ShieldCheck } from '@lucide/vue';
+import ShieldCheck from '@primeicons/vue/shield';
+import Spinner from '@primeicons/vue/spinner';
+import { useForm } from '@inertiajs/vue3';
+import Button from 'primevue/button';
+import Message from 'primevue/message';
 import { onUnmounted, ref } from 'vue';
-import Heading from '@/components/Heading.vue';
+import SectionHeader from '@/components/SectionHeader.vue';
 import TwoFactorRecoveryCodes from '@/components/TwoFactorRecoveryCodes.vue';
 import TwoFactorSetupModal from '@/components/TwoFactorSetupModal.vue';
-import { Button } from '@/components/ui/button';
 import { useTwoFactorAuth } from '@/composables/useTwoFactorAuth';
 import { disable, enable } from '@/routes/two-factor';
 
@@ -22,72 +24,88 @@ withDefaults(defineProps<Props>(), {
 });
 
 const { hasSetupData, clearTwoFactorAuthData } = useTwoFactorAuth();
-const showSetupModal = ref<boolean>(false);
+const isSetupModalOpen = ref(false);
+const enableForm = useForm({});
+const disableForm = useForm({});
+
+const enableTwoFactor = (): void => {
+    enableForm.submit(enable(), {
+        preserveScroll: true,
+        onSuccess: () => {
+            isSetupModalOpen.value = true;
+        },
+    });
+};
+
+const disableTwoFactor = (): void => {
+    disableForm.submit(disable(), { preserveScroll: true });
+};
 
 onUnmounted(() => clearTwoFactorAuthData());
 </script>
 
 <template>
-    <div v-if="canManageTwoFactor" class="space-y-6">
-        <Heading
-            variant="small"
-            title="Two-factor authentication"
-            description="Manage your two-factor authentication settings"
+    <section v-if="canManageTwoFactor">
+        <SectionHeader
+            title="Autenticação em dois fatores"
+            description="Peça um código do aplicativo autenticador a cada login."
         />
 
-        <div
-            v-if="!twoFactorEnabled"
-            class="flex flex-col items-start justify-start space-y-4"
-        >
-            <p class="text-sm text-muted-foreground">
-                When you enable two-factor authentication, you will be prompted
-                for a secure pin during login. This pin can be retrieved from a
-                TOTP-supported application on your phone.
-            </p>
+        <template v-if="!twoFactorEnabled">
+            <Message severity="secondary" variant="simple">
+                Ao ativar, o login vai pedir um código gerado por um aplicativo
+                autenticador (TOTP) no seu celular.
+            </Message>
 
             <div>
-                <Button v-if="hasSetupData" @click="showSetupModal = true">
-                    <ShieldCheck />Continue setup
-                </Button>
-                <Form
-                    v-else
-                    v-bind="enable.form()"
-                    @success="showSetupModal = true"
-                    #default="{ processing }"
+                <Button
+                    v-if="hasSetupData"
+                    type="button"
+                    @click="isSetupModalOpen = true"
                 >
-                    <Button type="submit" :disabled="processing">
-                        Enable 2FA
-                    </Button>
-                </Form>
+                    <ShieldCheck aria-hidden="true" />
+                    Continuar a configuração
+                </Button>
+                <Button
+                    v-else
+                    type="button"
+                    :disabled="enableForm.processing"
+                    @click="enableTwoFactor"
+                >
+                    <Spinner
+                        v-if="enableForm.processing"
+                        class="icon-spin"
+                        aria-hidden="true"
+                    />
+                    Ativar
+                </Button>
             </div>
-        </div>
+        </template>
 
-        <div v-else class="flex flex-col items-start justify-start space-y-4">
-            <p class="text-sm text-muted-foreground">
-                You will be prompted for a secure, random pin during login,
-                which you can retrieve from the TOTP-supported application on
-                your phone.
-            </p>
+        <template v-else>
+            <Message severity="success" variant="simple">
+                A autenticação em dois fatores está ativa.
+            </Message>
 
-            <div class="relative inline">
-                <Form v-bind="disable.form()" #default="{ processing }">
-                    <Button
-                        variant="destructive"
-                        type="submit"
-                        :disabled="processing"
-                    >
-                        Disable 2FA
-                    </Button>
-                </Form>
+            <div>
+                <Button
+                    type="button"
+                    severity="danger"
+                    variant="outlined"
+                    :disabled="disableForm.processing"
+                    @click="disableTwoFactor"
+                >
+                    Desativar
+                </Button>
             </div>
 
             <TwoFactorRecoveryCodes />
-        </div>
+        </template>
 
         <TwoFactorSetupModal
-            v-model:isOpen="showSetupModal"
-            :requiresConfirmation="requiresConfirmation"
-            :twoFactorEnabled="twoFactorEnabled"
+            v-model:is-open="isSetupModalOpen"
+            :requires-confirmation="requiresConfirmation"
+            :two-factor-enabled="twoFactorEnabled"
         />
-    </div>
+    </section>
 </template>
