@@ -13,6 +13,21 @@ jobs:
   ci:
     runs-on: ubuntu-latest
 
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_DB: cobriva
+          POSTGRES_USER: cobriva
+          POSTGRES_PASSWORD: secret
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U cobriva -d cobriva"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
     steps:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -23,6 +38,7 @@ jobs:
         uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2
         with:
           php-version: '8.5'
+          extensions: pdo_pgsql, pgsql
           tools: composer:v2
           coverage: none
 
@@ -31,6 +47,12 @@ jobs:
         with:
           node-version: '22'
 
+      - name: Create testing database
+        run: psql -h 127.0.0.1 -U cobriva -d cobriva -c 'CREATE DATABASE cobriva_test'
+        env:
+          PGPASSWORD: secret
+
+      # The database settings come from .env.example, copied by composer setup.
       - name: Setup Application
         run: composer setup
 

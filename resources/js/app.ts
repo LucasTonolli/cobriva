@@ -1,42 +1,27 @@
 import { createInertiaApp } from '@inertiajs/vue3';
-import { initializeTheme } from '@/composables/useAppearance';
+import PrimeVue from 'primevue/config';
+import ToastService from 'primevue/toastservice';
 import AppLayout from '@/layouts/AppLayout.vue';
 import AuthLayout from '@/layouts/AuthLayout.vue';
-import SettingsLayout from '@/layouts/settings/Layout.vue';
-import { initializeFlashToast } from '@/lib/flashToast';
+import { CobrivaPreset } from '@/theme/preset';
 
-const appName = import.meta.env.VITE_APP_NAME || 'Laravel';
+const appName = import.meta.env.VITE_APP_NAME || 'Cobriva';
 
 void createInertiaApp({
-    title: (title) => (title ? `${title} - ${appName}` : appName),
-    layout: (name) => {
-        switch (true) {
-            case name === 'Welcome':
-                return null;
-            case name.startsWith('auth/'):
-                return AuthLayout;
-            case name.startsWith('settings/'):
-                return [AppLayout, SettingsLayout];
-            default:
-                return AppLayout;
-        }
-    },
+    title: (title) => (title ? `${title} · ${appName}` : appName),
+    layout: (name) => (name.startsWith('auth/') ? AuthLayout : AppLayout),
     withApp: (app) => {
-        app.directive('focus', {
-            mounted: (el: HTMLElement, shouldFocus) => {
-                if (shouldFocus.value !== false) {
-                    el.focus();
-                }
+        app.use(PrimeVue, {
+            theme: {
+                preset: CobrivaPreset,
+                options: {
+                    darkModeSelector: 'none',
+                },
             },
         });
+        app.use(ToastService);
     },
     progress: {
-        color: '#4B5563',
+        color: '#0F766E',
     },
 });
-
-// This will set light / dark mode on page load...
-initializeTheme();
-
-// This will listen for flash toast data from the server...
-initializeFlashToast();

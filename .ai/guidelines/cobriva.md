@@ -53,4 +53,17 @@ O `docs/idea.md` é apenas registro histórico e **não** é normativo.
 
 ## Comandos
 
-[a preencher na E0: instalação, servidor local, testes, build do frontend, criação do usuário]
+O site local é servido pelo Herd em `http://cobriva.test`. No Windows, use o PHP do Herd (`herd php ...`) se o `php` do PATH for de outra versão.
+
+- **Banco local (Postgres 17 via Docker):** `docker compose up -d`. Cria os bancos `cobriva` (desenvolvimento) e `cobriva_test` (testes).
+- **Instalação:** `composer install`, `cp .env.example .env`, `php artisan key:generate`, `php artisan migrate`, `npm install`.
+- **Desenvolvimento (Vite e demais processos):** `composer run dev`.
+- **Build do frontend:** `npm run build`.
+- **Testes:** `php artisan test --compact` (Pest, contra o banco `cobriva_test`).
+- **Qualidade:** `vendor/bin/pint --dirty --format agent`, `composer types:check` (PHPStan), `npm run check` (lint e formatação) e `npm run types:check`.
+- **Rotas tipadas (Wayfinder):** `php artisan wayfinder:generate --with-form` (o Vite também gera automaticamente).
+- **Usuário único:**
+    - `php artisan user:create` cria o usuário (recusa se já existir um);
+    - `php artisan user:reset-password` redefine a senha;
+    - `php artisan user:disable-two-factor` desativa o 2FA (recuperação de acesso).
+- **Agendador:** `php artisan schedule:work` localmente. O `scheduler:heartbeat` roda de hora em hora e registra a execução no log.
