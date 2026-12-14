@@ -13,7 +13,7 @@ const { title = '', description = '' } = defineProps<{
     <div class="auth-layout">
         <FlashToasts />
         <main class="auth-layout__main">
-            <AppLogo class="auth-layout__logo" />
+            <AppLogo :height="48" />
             <Card class="auth-layout__card">
                 <template #title>
                     <h1 class="auth-layout__title">{{ title }}</h1>
@@ -48,11 +48,6 @@ const { title = '', description = '' } = defineProps<{
     flex-direction: column;
     align-items: center;
     gap: var(--cobriva-space-6);
-}
-
-.auth-layout__logo {
-    font-size: 1.75rem;
-    line-height: 2.25rem;
 }
 
 .auth-layout__card {
