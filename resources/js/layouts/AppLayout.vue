@@ -16,7 +16,7 @@ const isDrawerOpen = ref(false);
         <FlashToasts />
 
         <aside class="app-layout__sidebar">
-            <AppLogo class="app-layout__logo" />
+            <AppLogo class="app-layout__logo" :height="36" />
             <AppNavigation />
         </aside>
 
@@ -37,7 +37,7 @@ const isDrawerOpen = ref(false);
                 >
                     <Bars />
                 </Button>
-                <AppLogo class="app-layout__topbar-logo" />
+                <AppLogo class="app-layout__topbar-logo" :height="28" />
                 <UserMenu class="app-layout__user" />
             </header>
 
@@ -65,8 +65,9 @@ const isDrawerOpen = ref(false);
     background: var(--cobriva-surface);
 }
 
-.app-layout__logo {
-    padding: 0 var(--cobriva-space-3);
+.app-logo.app-layout__logo {
+    align-self: flex-start;
+    margin: 0 var(--cobriva-space-3);
 }
 
 .app-layout__body {
