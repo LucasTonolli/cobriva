@@ -12,6 +12,7 @@ void createInertiaApp({
     layout: (name) => (name.startsWith('auth/') ? AuthLayout : AppLayout),
     withApp: (app) => {
         app.use(PrimeVue, {
+            license: import.meta.env.VITE_PRIMEUI_LICENSE,
             theme: {
                 preset: CobrivaPreset,
                 options: {
