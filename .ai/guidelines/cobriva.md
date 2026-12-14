@@ -1,0 +1,53 @@
+# Cobriva — Diretrizes do projeto para agentes de IA
+
+> Diretriz customizada do Laravel Boost. Fica em `.ai/guidelines/cobriva.md` no repositório, e o `php artisan boost:update` a inclui nos arquivos gerados (`AGENTS.md`, `CLAUDE.md` etc.).
+
+## Contexto
+
+O Cobriva é uma aplicação pessoal, de usuário único, que envia cobranças com Pix estático por WhatsApp (Cloud API oficial da Meta) em horários agendados.
+
+## Documentos de referência (ordem de precedência)
+
+1. `docs/project.md`: escopo, regras de negócio (RN01–RN15) e critérios de aceite.
+2. `docs/architecture.md`: módulos, modelo de dados, fluxos e decisões D1–D11.
+3. `docs/implementation-plan.md`: entregas e critérios de pronto.
+4. `docs/styleguide.md`: fundamentos visuais (cores, tipografia, espaçamento).
+
+O `docs/idea.md` é apenas registro histórico e **não** é normativo.
+
+## Regras de trabalho
+
+- Trabalhe em **uma entrega por vez**, dentro do escopo descrito no plano. Não antecipe funcionalidades.
+- Se encontrar ambiguidade ou conflito entre documentos, **pare e pergunte**. Não decida sozinho.
+- Não adicione dependências sem justificar.
+- Não altere migrations de entregas concluídas. Crie novas.
+- Ao terminar, confira a definição de pronto do plano.
+- Use as ferramentas do MCP do Laravel Boost (busca de documentação conforme as versões instaladas, inspeção do banco, logs) antes de supor como algo funciona.
+- Não edite o bloco `<laravel-boost-guidelines>` dos arquivos gerados. Mudanças de diretriz vão em `.ai/guidelines/`, seguidas de `php artisan boost:update`.
+- As diretrizes do projeto prevalecem sobre as genéricas do Boost em caso de conflito.
+- Para qualquer componente do PrimeVue, consulte o **MCP do PrimeVue** (`@primevue/mcp`) antes de escrever o código: use `get_component` e `get_example` para a API e os exemplos, e `validate_usage` para conferir o uso. Não confie em memória sobre props, slots e eventos.
+
+## Stack
+
+- Laravel, Inertia.js, Vue e PrimeVue (tema derivado dos tokens do styleguide).
+- O **PrimeVue é a única biblioteca de componentes de UI**. Não instale nem use shadcn-vue (ou outra biblioteca de componentes). Se encontrar resquícios dele, remova-os.
+- **Sem Tailwind.** Os estilos vêm do tema do PrimeVue (preset com os tokens do styleguide) e de CSS próprio usando variáveis CSS desses tokens. Não use classes utilitárias do Tailwind nem reinstale o pacote.
+- **Ícones:** apenas `@primeicons/vue` (componentes Vue em SVG), importados individualmente. Não use outras bibliotecas de ícones, como as do starter kit. Ícones sem texto visível precisam de rótulo acessível.
+- Postgres em todos os ambientes (local e testes incluídos). Neon em produção.
+- Autenticação do starter kit, reduzida a login, logout, troca de senha e autenticação em dois fatores. Sem cadastro público nem recuperação de senha por e-mail.
+- Fila com driver `database`. Agendador do Laravel.
+- Pest para testes.
+
+## Convenções
+
+- **Dinheiro:** inteiro em centavos. Nunca `float`.
+- **Datas:** armazenadas em UTC e exibidas em America/Sao_Paulo.
+- **Telefones:** E.164. Ao comparar números brasileiros, use o utilitário que trata o nono dígito.
+- **Textos de interface:** português do Brasil.
+- **Idioma do código:** inglês para tudo (classes, métodos, variáveis, tabelas, colunas, rotas, nomes de casos de enums, testes e commits). **Exceção: os valores dos estados são em português**, conforme o `docs/architecture.md`. Exemplo: `case Pending = 'pendente';`, `case UnderReview = 'em_analise';`.
+- **WhatsApp:** sempre via a interface `WhatsAppGateway`. Nos testes, use o gateway _fake_ ou `Http::fake`. Nunca chame a Meta de verdade em testes.
+- **Segredos:** apenas em variáveis de ambiente. Nunca em código, seeders ou logs.
+
+## Comandos
+
+[a preencher na E0: instalação, servidor local, testes, build do frontend, criação do usuário]
