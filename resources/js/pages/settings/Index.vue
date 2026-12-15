@@ -2,10 +2,11 @@
 import Plus from '@primeicons/vue/plus';
 import Spinner from '@primeicons/vue/spinner';
 import Trash from '@primeicons/vue/trash';
-import { Head, useForm } from '@inertiajs/vue3';
+import { Head, Link, useForm } from '@inertiajs/vue3';
 import Button from 'primevue/button';
 import InputText from 'primevue/inputtext';
 import SettingsController from '@/actions/App/Http/Controllers/Settings/SettingsController';
+import WebhookEventController from '@/actions/App/Http/Controllers/Settings/WebhookEventController';
 import InputError from '@/components/InputError.vue';
 import PageHeader from '@/components/PageHeader.vue';
 import PixKeyFields from '@/components/PixKeyFields.vue';
@@ -216,6 +217,19 @@ const submit = (): void => {
                 </Button>
             </div>
         </form>
+
+        <section class="settings__section settings__diagnostics">
+            <SectionHeader
+                title="Diagnóstico"
+                description="Webhooks recebidos da Meta, para conferir entregas, leituras e status de templates."
+            />
+
+            <div class="settings__panel">
+                <Link :href="WebhookEventController.index()">
+                    Ver o log de webhooks
+                </Link>
+            </div>
+        </section>
     </div>
 </template>
 
@@ -251,6 +265,10 @@ const submit = (): void => {
     margin: 0;
     padding: 0;
     list-style: none;
+}
+
+.settings__diagnostics {
+    margin-top: var(--cobriva-space-8);
 }
 
 .settings__actions {

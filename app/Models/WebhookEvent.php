@@ -2,9 +2,11 @@
 
 namespace App\Models;
 
+use App\Enums\WebhookEventStatus;
 use Carbon\CarbonImmutable;
 use Database\Factories\WebhookEventFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Attributes\Scope;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\MassPrunable;
@@ -57,6 +59,34 @@ class WebhookEvent extends Model
     }
 
     /**
+     * The processing status: an error wins over the processing time, since a
+     * failed event keeps processed_at null.
+     */
+    public function status(): WebhookEventStatus
+    {
+        return match (true) {
+            $this->error !== null => WebhookEventStatus::Failed,
+            $this->processed_at !== null => WebhookEventStatus::Processed,
+            default => WebhookEventStatus::Pending,
+        };
+    }
+
+    /**
+     * The type shown in the interface, one label per field of the changes.
+     */
+    public function typeLabel(): string
+    {
+        return collect(explode(',', $this->type))
+            ->map(fn (string $field): string => match ($field) {
+                'messages' => __('Messages'),
+                'message_template_status_update' => __('Template status'),
+                'template_category_update' => __('Template category'),
+                default => $field,
+            })
+            ->implode(', ');
+    }
+
+    /**
      * Get the events old enough to be pruned.
      *
      * @return Builder<self>
@@ -64,6 +94,21 @@ class WebhookEvent extends Model
     public function prunable(): Builder
     {
         return self::query()->where('created_at', '<', now()->subDays(self::RETENTION_DAYS));
+    }
+
+    /**
+     * Filter by processing status.
+     *
+     * @param  Builder<self>  $query
+     */
+    #[Scope]
+    protected function ofStatus(Builder $query, WebhookEventStatus $status): void
+    {
+        match ($status) {
+            WebhookEventStatus::Failed => $query->whereNotNull('error'),
+            WebhookEventStatus::Processed => $query->whereNull('error')->whereNotNull('processed_at'),
+            WebhookEventStatus::Pending => $query->whereNull('error')->whereNull('processed_at'),
+        };
     }
 
     /**
