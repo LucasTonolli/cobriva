@@ -96,7 +96,7 @@ E1, E2, E3 e E5 podem andar em paralelo depois da E0. **V1** é uma tarefa manua
 
 ### E2 — Contatos
 
-- CRUD de contatos com telefone normalizado em E.164.
+- CRUD de contatos com telefone normalizado em E.164 e e-mail opcional, com validação.
 - Soft delete conforme a D4:
     - unicidade do telefone só entre contatos ativos (índice parcial);
     - restauração bloqueada em caso de conflito.
@@ -165,7 +165,7 @@ E1, E2, E3 e E5 podem andar em paralelo depois da E0. **V1** é uma tarefa manua
 
 ### E7.1 — Envio por e-mail
 
-- Campo `email` (opcional) nos contatos, com validação.
+- O campo `email` (opcional) dos contatos já existe desde a E2.
 - Campo `channel` (WhatsApp ou e-mail) nas cobranças e nas tentativas de envio. Na interface, a opção e-mail só aparece se o contato tiver e-mail (RN16).
 - Mailable com view Blade fixa: nome do contato, descrição, valor, vencimento e código Pix, com _Reply-To_ configurável.
 - O job de envio passa a escolher o canal. No e-mail, o estado fica `enviada` ou `falhou` (RN17), sem template de WhatsApp.

@@ -2,6 +2,8 @@
 
 namespace App\Enums;
 
+use App\Support\PhoneNumber;
+
 /**
  * Pix key types (DICT) and the canonical format of each one in the BR Code.
  */
@@ -56,7 +58,7 @@ enum PixKeyType: string
             self::Cpf => self::stripPunctuation($key),
             self::Cnpj => strtoupper(self::stripPunctuation($key)),
             self::Email, self::Random => mb_strtolower($key),
-            self::Phone => self::normalizePhone($key),
+            self::Phone => PhoneNumber::normalize($key),
         };
     }
 
@@ -69,7 +71,7 @@ enum PixKeyType: string
             self::Cpf => self::isValidCpf($key),
             self::Cnpj => self::isValidCnpj($key),
             self::Email => filter_var($key, FILTER_VALIDATE_EMAIL) !== false,
-            self::Phone => preg_match('/^\+55[1-9]{2}9\d{8}$/', $key) === 1,
+            self::Phone => PhoneNumber::isBrazilianMobile($key),
             self::Random => preg_match('/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/', $key) === 1,
         };
     }
@@ -90,17 +92,6 @@ enum PixKeyType: string
     private static function stripPunctuation(string $key): string
     {
         return preg_replace('/[\s.\-\/()]/', '', $key) ?? '';
-    }
-
-    private static function normalizePhone(string $key): string
-    {
-        $number = ltrim(self::stripPunctuation($key), '+');
-
-        if (! str_starts_with($key, '+') && in_array(strlen($number), [10, 11], true)) {
-            $number = '55'.$number;
-        }
-
-        return '+'.$number;
     }
 
     private static function isValidCpf(string $cpf): bool

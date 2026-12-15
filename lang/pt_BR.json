@@ -219,5 +219,14 @@
     "Enter a valid e-mail.": "Informe um e-mail válido.",
     "Enter a valid random key.": "Informe uma chave aleatória válida.",
     "Mobile phone": "Celular",
-    "Enter a Brazilian mobile number with area code.": "Informe um celular brasileiro com DDD."
+    "Enter a Brazilian mobile number with area code.": "Informe um celular brasileiro com DDD.",
+    "A contact with this phone already exists.": "Já existe um contato com este telefone.",
+    "Another active contact already uses this phone.": "Outro contato ativo já usa este telefone.",
+    "Contact created.": "Contato criado.",
+    "Contact updated.": "Contato atualizado.",
+    "Contact deleted.": "Contato excluído.",
+    "Contact restored.": "Contato restaurado.",
+    "name": "nome",
+    "phone": "telefone",
+    "e-mail": "e-mail"
 }

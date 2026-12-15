@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import Bars from '@primeicons/vue/bars';
 import Button from 'primevue/button';
+import ConfirmDialog from 'primevue/confirmdialog';
 import Drawer from 'primevue/drawer';
 import { ref } from 'vue';
 import AppLogo from '@/components/AppLogo.vue';
@@ -14,6 +15,7 @@ const isDrawerOpen = ref(false);
 <template>
     <div class="app-layout">
         <FlashToasts />
+        <ConfirmDialog />
 
         <aside class="app-layout__sidebar">
             <AppLogo class="app-layout__logo" :height="36" />
