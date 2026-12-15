@@ -4,11 +4,11 @@
 
 ## Contexto
 
-O Cobriva é uma aplicação pessoal, de usuário único, que envia cobranças com Pix estático por WhatsApp (Cloud API oficial da Meta) em horários agendados.
+O Cobriva é uma aplicação pessoal, de usuário único, que envia cobranças em horários agendados por WhatsApp (Cloud API oficial da Meta) ou e-mail. Cada mensagem leva um botão "Acessar cobrança" para uma página pública com QR code e Pix Copia e Cola estático.
 
 ## Documentos de referência (ordem de precedência)
 
-1. `docs/project.md`: escopo, regras de negócio (RN01–RN15) e critérios de aceite.
+1. `docs/project.md`: escopo, regras de negócio (RN01–RN19) e critérios de aceite.
 2. `docs/architecture.md`: módulos, modelo de dados, fluxos e decisões D1–D11.
 3. `docs/implementation-plan.md`: entregas e critérios de pronto.
 4. `docs/styleguide.md`: fundamentos visuais (cores, tipografia, espaçamento).
@@ -45,12 +45,14 @@ O `docs/idea.md` é apenas registro histórico e **não** é normativo.
 ## Convenções
 
 - **Dinheiro:** inteiro em centavos. Nunca `float`.
+- **Formatação para o usuário:** valores como `R$ 1.234,56` e datas como `dd/mm/aaaa`, inclusive nas variáveis do template do WhatsApp, no e-mail e na página pública.
 - **Datas:** armazenadas em UTC e exibidas em America/Sao_Paulo.
 - **Telefones:** E.164. Ao comparar números brasileiros, use o utilitário que trata o nono dígito.
 - **Textos de interface:** português do Brasil.
 - **Idioma do código:** inglês para tudo (classes, métodos, variáveis, tabelas, colunas, rotas, nomes de casos de enums, testes e commits). **Exceção: os valores dos estados são em português**, conforme o `docs/architecture.md`. Exemplo: `case Pending = 'pendente';`, `case UnderReview = 'em_analise';`.
 - **WhatsApp:** sempre via a interface `WhatsAppGateway`. Nos testes, use o gateway _fake_ ou `Http::fake`. Nunca chame a Meta de verdade em testes.
 - **E-mail:** Mailable do Laravel com view Blade fixa. Nos testes, use `Mail::fake`. O canal de envio de cada cobrança está em `channel` (`whatsapp` ou `email`).
+- **Página pública** (`/c/{token}`): é a única tela fora do login. Nunca exponha telefone, e-mail ou outros dados do contato nela, e mantenha `noindex` e o limite de acessos.
 - **Segredos:** apenas em variáveis de ambiente. Nunca em código, seeders ou logs.
 
 ## Comandos

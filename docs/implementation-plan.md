@@ -1,7 +1,7 @@
 # Cobriva — Plano de Implementação
 
-> Versão 1.0 · 14/12/2026 · Status: **aprovado**
-> Baseado em `docs/project.md` v1.5 e `docs/architecture.md` v1.1.
+> Versão 1.1 · 14/12/2026 · Status: **aprovado**
+> Baseado em `docs/project.md` v1.7 e `docs/architecture.md` v1.2.
 
 ## 1. Princípios
 
@@ -31,6 +31,8 @@ flowchart LR
     E8 --> E9[E9 Caixa de entrada]
     E2 --> E9
     E9 --> E10[E10 Validação real e go-live]
+    E4 --> E41[E4.1 Página pública]
+    E41 --> E7
     E7 --> E71[E7.1 Envio por e-mail]
     E71 --> E10
     V2[V2 Configuração de e-mail] -.-> E10
@@ -85,10 +87,11 @@ E1, E2, E3 e E5 podem andar em paralelo depois da E0. **V1** é uma tarefa manua
 
 ### E1 — Configurações
 
-- Tabela `settings` (registro único): dados do recebedor Pix e `send_slots`.
+- Tabela `settings` (registro único): tipo e chave Pix, nome e cidade do recebedor, e `send_slots`.
 - Tela de configurações com validação:
     - nome do recebedor com até 25 caracteres;
     - cidade com até 15 caracteres;
+    - chave Pix validada e normalizada conforme o tipo (CPF, CNPJ, e-mail, telefone ou aleatória);
     - horários entre 09:00 e 18:00, sem repetição.
 - Valores iniciais dos horários: 09:00, 12:00, 15:00 e 18:00.
 
@@ -124,6 +127,17 @@ E1, E2, E3 e E5 podem andar em paralelo depois da E0. **V1** é uma tarefa manua
 
 **Pronto quando:** todas as regras listadas têm testes e o fluxo criar → editar → pagar/cancelar funciona na interface.
 
+### E4.1 — Página pública da cobrança
+
+- Campo `public_token` nas cobranças (RN19), com preenchimento das cobranças já existentes.
+- Rota pública `GET /c/{token}` com limite de acessos, cabeçalhos `noindex` e `no-referrer`, e página neutra para token inválido.
+- Página Inertia própria, sem o layout autenticado, com o logotipo e os tokens do styleguide: dados da cobrança, QR code em SVG e copia e cola com botão de copiar.
+- Conteúdo por estado financeiro (RN18).
+- Biblioteca PHP de QR code (dependência nova, justificada por gerar SVG no servidor sem JavaScript).
+- Link "ver página pública" na tela da cobrança, para conferência.
+
+**Pronto quando:** há testes para cada estado da RN18, token inválido, limite de acessos e ausência de telefone e e-mail na resposta, e o QR code gerado é lido corretamente por um app bancário (verificação manual sua).
+
 ### E5 — Gateway WhatsApp
 
 - Interface `WhatsAppGateway` com operações para enviar mensagem de template, submeter template e consultar status de template.
@@ -136,7 +150,7 @@ E1, E2, E3 e E5 podem andar em paralelo depois da E0. **V1** é uma tarefa manua
 
 - Tabela `message_templates` com versões (D5) e no máximo um ativo (índice parcial).
 - Editor do corpo com validação da lista fechada de variáveis.
-- Submissão via gateway, com valores de exemplo, categoria `UTILITY` e idioma `pt_BR`.
+- Submissão via gateway, com valores de exemplo, categoria `UTILITY`, idioma `pt_BR` e o botão de URL "Acessar cobrança" (`{APP_URL}/c/{{1}}`).
 - Botão "atualizar status", que consulta a Meta.
 - Ativação restrita a templates aprovados. Editar um template aprovado cria uma nova versão (RN12, RN13).
 
@@ -148,7 +162,7 @@ E1, E2, E3 e E5 podem andar em paralelo depois da E0. **V1** é uma tarefa manua
 - Job de envio:
     - trava por cobrança;
     - checagem do template ativo;
-    - montagem das variáveis;
+    - montagem das variáveis formatadas (`architecture.md` §7) e do token do botão;
     - criação de `charge_dispatches`.
 - Novas tentativas automáticas só para erros transitórios (D9).
 - Reenvio manual após falha (RN08). Envios atrasados (RN15).
@@ -167,11 +181,11 @@ E1, E2, E3 e E5 podem andar em paralelo depois da E0. **V1** é uma tarefa manua
 
 - O campo `email` (opcional) dos contatos já existe desde a E2.
 - Campo `channel` (WhatsApp ou e-mail) nas cobranças e nas tentativas de envio. Na interface, a opção e-mail só aparece se o contato tiver e-mail (RN16).
-- Mailable com view Blade fixa: nome do contato, descrição, valor, vencimento e código Pix, com _Reply-To_ configurável.
+- Mailable com view Blade fixa: resumo da cobrança (nome do contato, descrição, valor e vencimento) e botão "Acessar cobrança" para a página pública, sem o código Pix, com _Reply-To_ configurável.
 - O job de envio passa a escolher o canal. No e-mail, o estado fica `enviada` ou `falhou` (RN17), sem template de WhatsApp.
 - Reenvio após falha também para o e-mail.
 
-**Pronto quando:** há testes com `Mail::fake` para envio no horário, contato sem e-mail (falha), erro do provedor (falha) e reenvio, e o fluxo de WhatsApp continua passando nos testes existentes.
+**Pronto quando:** há testes com `Mail::fake` para envio no horário, contato sem e-mail (falha), erro do provedor (falha), reenvio e conteúdo do e-mail (resumo formatado e link da página pública), e o fluxo de WhatsApp continua passando nos testes existentes.
 
 ### E8 — Webhooks
 
@@ -202,6 +216,7 @@ E1, E2, E3 e E5 podem andar em paralelo depois da E0. **V1** é uma tarefa manua
 - Criar e submeter o template real pelo Cobriva e confirmar a aprovação como **utilidade**.
 - Fazer uma cobrança real de ponta a ponta para um número seu: envio, entrega, leitura, resposta na caixa de entrada e pagamento Pix de valor simbólico.
 - Enviar uma cobrança real por e-mail e confirmar que ela chega à caixa de entrada, não ao spam (depende de V2).
+- Abrir a página pública pelo botão nos dois canais e pagar pelo QR code ou pelo copia e cola.
 - Revisar todos os critérios de aceite da seção 12 do `project.md`.
 
 **Pronto quando:** todos os critérios de aceite estiverem verificados em produção.

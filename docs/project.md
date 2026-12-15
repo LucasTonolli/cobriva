@@ -1,11 +1,11 @@
 # Cobriva — Definição do Projeto
 
-> Versão 1.5 · 14/12/2026 · Status: **aprovada**
+> Versão 1.7 · 14/12/2026 · Status: **aprovada**
 > Documento derivado de `docs/idea.md`, que permanece como registro da concepção original.
 
 ## 1. Visão geral
 
-O **Cobriva** é uma aplicação pessoal, de usuário único, para cadastrar cobranças avulsas e enviá-las automaticamente, na data e hora programadas, por WhatsApp ou, opcionalmente, por e-mail. O WhatsApp usa a API oficial da Meta, a partir de um número dedicado, e cada mensagem leva um código Pix Copia e Cola estático. A confirmação do pagamento é manual. As mensagens recebidas dos contatos ficam disponíveis numa caixa de entrada somente leitura.
+O **Cobriva** é uma aplicação pessoal, de usuário único, para cadastrar cobranças avulsas e enviá-las automaticamente, na data e hora programadas, por WhatsApp ou, opcionalmente, por e-mail. O WhatsApp usa a API oficial da Meta, a partir de um número dedicado, e cada mensagem leva um botão "Acessar cobrança" para uma página pública com QR code e Pix Copia e Cola estático. A confirmação do pagamento é manual. As mensagens recebidas dos contatos ficam disponíveis numa caixa de entrada somente leitura.
 
 **Tagline:** Cobranças no automático.
 
@@ -21,8 +21,8 @@ Cobrar alguém manualmente exige lembrar a data, redigir a mensagem, gerar o có
 
 ## 4. Objetivos do MVP
 
-1. Programar uma cobrança e ter a mensagem com Pix enviada automaticamente, sem intervenção no momento do envio.
-2. Saber se cada mensagem foi enviada, entregue, lida ou falhou.
+1. Programar uma cobrança e ter a mensagem com o link de pagamento enviada automaticamente, sem intervenção no momento do envio.
+2. Saber se cada mensagem foi enviada, entregue, lida ou falhou (no e-mail, apenas enviada ou falhou).
 3. Controlar manualmente quais cobranças foram pagas.
 4. Ver o que os contatos responderam sem precisar de outro aplicativo.
 
@@ -37,8 +37,8 @@ Cobrar alguém manualmente exige lembrar a data, redigir a mensagem, gerar o có
 
 ### 5.2 Configuração
 
-- Dados do recebedor Pix: chave Pix, nome e cidade.
-- Credenciais e identificadores da API do WhatsApp (WABA, número, token).
+- Dados do recebedor Pix: tipo e chave Pix, nome e cidade.
+- Credenciais da API do WhatsApp (WABA, número, token), do provedor de e-mail e da licença do PrimeVue, além do endereço de _Reply-To_, ficam em **variáveis de ambiente**, não na interface.
 - **Horários de envio:** lista de horários fixos do dia em que os envios são processados, sempre dentro do horário comercial (9h às 18h). Valores iniciais: 09h, 12h, 15h e 18h.
 
 ### 5.3 Contatos
@@ -49,7 +49,7 @@ Cobrar alguém manualmente exige lembrar a data, redigir a mensagem, gerar o có
 
 - Campos: **contato** (um único), **canal** (WhatsApp ou e-mail), **valor**, **descrição**, **vencimento**, **data de envio** e **horário de envio**.
 - O horário de envio é escolhido entre os horários fixos da configuração. Não existe hora livre. O formulário pode sugerir a data de vencimento como data de envio, sempre editável.
-- Cada cobrança gera um **Pix Copia e Cola estático** com o valor, a partir dos dados do recebedor.
+- Cada cobrança gera um **Pix Copia e Cola estático** com o valor, a partir dos dados do recebedor, e um **link público** com token próprio (seção 5.9).
 - Ações:
     - editar ou cancelar antes do envio;
     - reenviar após falha;
@@ -60,7 +60,7 @@ Cobrar alguém manualmente exige lembrar a data, redigir a mensagem, gerar o có
 ### 5.5 Envio via WhatsApp
 
 - Uma mensagem por cobrança, enviada automaticamente no horário programado.
-- O envio usa o **template ativo** cadastrado no Cobriva (seção 5.6), com o código Pix no corpo da mensagem.
+- O envio usa o **template ativo** cadastrado no Cobriva (seção 5.6), com os dados da cobrança no corpo e o botão "Acessar cobrança", que leva à página pública.
 - Os envios são processados pelo agendador nos horários fixos configurados.
 - Os eventos de entrega, leitura e falha são recebidos por webhook.
 
@@ -70,8 +70,8 @@ Cobrar alguém manualmente exige lembrar a data, redigir a mensagem, gerar o có
 - Formato fixo e enxuto:
     - categoria sempre **utilidade**;
     - idioma sempre **pt_BR**;
-    - apenas corpo de texto, sem cabeçalho, botões ou mídia.
-- Variáveis disponíveis (lista fechada): nome do contato, descrição, valor, vencimento e código Pix.
+    - corpo de texto e **um botão de URL "Acessar cobrança"**, sem cabeçalho nem mídia. O domínio e o texto do botão são fixos; só o token da cobrança varia.
+- Variáveis do corpo (lista fechada): nome do contato, descrição, valor e vencimento. O código Pix não vai na mensagem, apenas na página pública.
 - Status acompanhado por webhook: **em análise**, **aprovado**, **rejeitado** e **pausado**, mostrando o motivo quando a Meta informar.
 - Um único **template ativo** é usado em todas as cobranças.
 - Para alterar o texto de um template aprovado, cria-se uma nova versão, que passa por nova aprovação.
@@ -87,10 +87,17 @@ Cobrar alguém manualmente exige lembrar a data, redigir a mensagem, gerar o có
 ### 5.8 Envio por e-mail
 
 - Canal opcional, escolhido em cada cobrança e disponível só quando o contato tem e-mail.
-- O conteúdo vem de um **template Blade fixo no código**, com nome do contato, descrição, valor, vencimento e código Pix. Não há cadastro nem aprovação de template para o e-mail.
+- O conteúdo vem de um **template Blade fixo no código**, com um **resumo da cobrança** (nome do contato, descrição, valor e vencimento) e o botão "Acessar cobrança" para a página pública. O código Pix não vai no e-mail, apenas na página. Não há cadastro nem aprovação de template para o e-mail.
 - Usa o mesmo agendador e os mesmos horários fixos do WhatsApp.
 - Sem rastreamento de entrega ou leitura: o estado é só **enviada** ou **falhou**, conforme a resposta do provedor.
 - As respostas vão para o e-mail pessoal do usuário (_Reply-To_) e não aparecem na caixa de entrada do Cobriva.
+
+### 5.9 Página pública da cobrança
+
+- Página acessível sem login, pelo link enviado ao contato (por exemplo, `/c/{token}`), com a identidade visual do Cobriva.
+- Exibe: nome do recebedor, descrição, valor, vencimento, estado financeiro, **QR code** e **Pix Copia e Cola** com botão de copiar.
+- Não exibe telefone nem e-mail do contato.
+- O conteúdo varia conforme o estado financeiro (RN18).
 
 ## 6. Regras de negócio
 
@@ -145,6 +152,15 @@ No canal e-mail, apenas Agendada, Enviada e Falhou se aplicam (RN17).
 
 **RN17 — Estados no e-mail.** No canal e-mail, o envio passa de Agendada para Enviada (aceito pelo provedor) ou Falhou. Não há Entregue nem Lida. O template de WhatsApp (RN12) não se aplica ao e-mail.
 
+**RN18 — Página pública por estado.**
+
+- **Pendente ou vencida:** exibe os dados de pagamento (QR code e copia e cola). Cobranças vencidas continuam pagáveis.
+- **Paga:** exibe "Cobrança paga", sem dados de pagamento.
+- **Cancelada:** exibe "Cobrança cancelada", sem dados de pagamento.
+- **Token inválido:** página neutra, sem revelar se a cobrança existe.
+
+**RN19 — Token público.** Cada cobrança tem um token aleatório, longo e impossível de adivinhar, gerado na criação e nunca alterado. A página pública não é indexada por buscadores e tem limite de acessos por minuto.
+
 ## 7. Fora do escopo do MVP (evoluções possíveis)
 
 São possibilidades, não compromissos:
@@ -156,7 +172,8 @@ São possibilidades, não compromissos:
 - Coexistência do número com o WhatsApp Business app.
 - Visualização ou armazenamento de mídias recebidas.
 - Escolha de template por cobrança.
-- Templates com cabeçalho, botões, mídia ou outras categorias e idiomas.
+- Templates com cabeçalho, mídia, botões adicionais ou outras categorias e idiomas.
+- Registro de visualização da página pública.
 - Envio em hora livre (fora dos horários fixos).
 - Dashboard financeiro e indicadores.
 - Outros canais além de WhatsApp e e-mail.
@@ -177,7 +194,7 @@ São possibilidades, não compromissos:
 - O número de WhatsApp é dedicado ao Cobriva e não será usado em nenhum app de WhatsApp a princípio.
 - A conciliação do pagamento é manual (por exemplo, conferindo o extrato).
 - A simplicidade e a utilidade prática têm prioridade sobre a abrangência.
-- A implementação será majoritariamente delegada a agentes de IA. Este documento e o styleguide são as referências para esse trabalho.
+- A implementação será majoritariamente delegada a agentes de IA. As referências para esse trabalho são este documento, `docs/architecture.md`, `docs/implementation-plan.md`, `docs/styleguide.md` e `.ai/guidelines/cobriva.md`.
 
 ## 10. Dependências
 
@@ -187,6 +204,7 @@ São possibilidades, não compromissos:
 - Endpoint HTTPS público para receber webhooks (status de mensagens, status de templates e mensagens recebidas).
 - Banco Postgres gerenciado (Neon).
 - Provedor de envio de e-mail transacional e domínio com SPF e DKIM configurados.
+- Domínio próprio e estável para o link da página pública (o domínio fica fixo no template aprovado pela Meta).
 - Licença Community gratuita do PrimeVue (chave renovada anualmente).
 
 ## 11. Riscos
@@ -200,18 +218,22 @@ São possibilidades, não compromissos:
 | Indisponibilidade do servidor ou do agendador            | Cobrança não enviada no horário               | Envios atrasados processados na execução seguinte (RN15); estado visível                                |
 | Pix estático sem identificação automática                | Conciliação apenas manual                     | Aceito por premissa; a descrição ajuda a identificar o pagamento                                        |
 | E-mail de cobrança classificado como spam                | Contato não vê a cobrança                     | Domínio autenticado (SPF/DKIM), provedor transacional e texto neutro                                    |
+| Link de pagamento visto como golpe                       | Contato não abre a cobrança                   | Aviso prévio ao contato; domínio próprio; mensagem com os dados da cobrança no corpo                    |
+| Exposição de dados pela página pública                   | Terceiros com o link veem valor e descrição   | Token impossível de adivinhar, sem dados de contato, `noindex` e limite de acessos                      |
+| Mudança de domínio                                       | Links e template param de funcionar           | Domínio estável; trocar o domínio exige nova versão do template                                         |
 | Licença do PrimeVue expirada                             | Aviso de licença na interface                 | Renovação anual da Community License registrada como tarefa recorrente                                  |
 | Dados pessoais de terceiros                              | Exposição de nome e telefone                  | Acesso autenticado; ponto crítico (LGPD) se houver evolução para SaaS                                   |
 
 ## 12. Critérios de aceite do MVP
 
 1. Um template criado no Cobriva é submetido à Meta, tem o status atualizado e, depois de aprovado, pode ser ativado.
-2. Uma cobrança agendada é enviada automaticamente no horário fixo escolhido, usando o template ativo, com valor, descrição, vencimento e um Pix Copia e Cola válido.
-3. Pagar o código Pix enviado credita o valor correto na chave configurada.
+2. Uma cobrança agendada é enviada automaticamente no horário fixo escolhido, usando o template ativo, com valor, descrição, vencimento e o botão "Acessar cobrança".
+3. Pagar pelo QR code ou pelo copia e cola da página pública credita o valor correto na chave configurada.
 4. Os estados de envio são atualizados conforme os webhooks.
 5. O usuário consegue marcar a cobrança como paga, cancelar, editar antes do envio e reenviar após falha.
 6. Mensagens de texto enviadas por contatos aparecem na caixa de entrada. Mídias aparecem como indicação do tipo recebido.
 7. Uma cobrança com canal e-mail é enviada no horário fixo escolhido, chega na caixa de entrada do contato (não no spam) e tem o estado Enviada ou Falhou.
+8. A página pública exibe o conteúdo correto para cada estado financeiro e para token inválido (RN18).
 
 ## 13. Decisões técnicas
 
@@ -221,6 +243,7 @@ São possibilidades, não compromissos:
 | Frontend          | Inertia.js + Vue                                                                                             |
 | Componentes de UI | PrimeVue 5 (Community License gratuita), com tema derivado dos tokens do `docs/styleguide.md` (sem Tailwind) |
 | E-mail            | Mailable do Laravel com template Blade e provedor transacional                                               |
+| QR code           | Gerado no servidor como SVG (biblioteca PHP)                                                                 |
 | Hospedagem        | Laravel Cloud                                                                                                |
 | Banco de dados    | Postgres: Neon em produção e Postgres local em desenvolvimento                                               |
 | Agendamento       | Agendador nativo do Laravel Cloud, com hibernação desligada                                                  |

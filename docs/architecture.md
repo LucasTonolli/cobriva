@@ -1,6 +1,6 @@
 # Cobriva — Arquitetura
 
-> Versão 1.1 · 14/12/2026 · Status: **aprovada**
+> Versão 1.2 · 14/12/2026 · Status: **aprovada**
 > Baseado em `docs/project.md` v1.5. Os pontos marcados com **[D#]** estão detalhados na seção 10, com prós e contras.
 
 ## 1. Visão geral
@@ -24,17 +24,18 @@ flowchart LR
 
 Organização por domínio dentro do Laravel, sem pacotes separados:
 
-| Módulo        | Responsabilidade                                                                                                        |
-| ------------- | ----------------------------------------------------------------------------------------------------------------------- |
-| **Auth**      | Login do único usuário, troca de senha e autenticação em dois fatores. Sem cadastro público nem recuperação por e-mail. |
-| **Settings**  | Dados do recebedor Pix e horários de envio.                                                                             |
-| **Contacts**  | CRUD de contatos e normalização de telefone.                                                                            |
-| **Charges**   | Cobranças, estado financeiro, agendamento e ações.                                                                      |
-| **Pix**       | Geração do payload BR Code estático (Copia e Cola).                                                                     |
-| **Templates** | Criação, versão, submissão à Meta, status e template ativo.                                                             |
-| **Messaging** | Cliente da Cloud API, envio de e-mail (Mailable), jobs de envio e registro das tentativas.                              |
-| **Webhooks**  | Verificação, validação de assinatura, registro e despacho dos eventos.                                                  |
-| **Inbox**     | Mensagens recebidas, associação a contatos e marcação de leitura.                                                       |
+| Módulo           | Responsabilidade                                                                                                        |
+| ---------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| **Auth**         | Login do único usuário, troca de senha e autenticação em dois fatores. Sem cadastro público nem recuperação por e-mail. |
+| **Settings**     | Dados do recebedor Pix e horários de envio.                                                                             |
+| **Contacts**     | CRUD de contatos e normalização de telefone.                                                                            |
+| **Charges**      | Cobranças, estado financeiro, agendamento e ações.                                                                      |
+| **Pix**          | Geração do payload BR Code estático (Copia e Cola) e do QR code em SVG.                                                 |
+| **PublicCharge** | Página pública da cobrança (`/c/{token}`), fora da autenticação.                                                        |
+| **Templates**    | Criação, versão, submissão à Meta, status e template ativo.                                                             |
+| **Messaging**    | Cliente da Cloud API, envio de e-mail (Mailable), jobs de envio e registro das tentativas.                              |
+| **Webhooks**     | Verificação, validação de assinatura, registro e despacho dos eventos.                                                  |
+| **Inbox**        | Mensagens recebidas, associação a contatos e marcação de leitura.                                                       |
 
 O cliente da Cloud API fica atrás de uma **interface** (por exemplo, `WhatsAppGateway`), com uma implementação real e uma _fake_ para testes e desenvolvimento.
 
@@ -54,8 +55,7 @@ Registro único **[D2]**.
 
 | Campo               | Tipo   | Observação                                                          |
 | ------------------- | ------ | ------------------------------------------------------------------- |
-| `pix_key_type`      | enum   | `cpf`, `cnpj`, `email`, `phone` ou `random`                         |
-| `pix_key`           | string | Chave Pix do recebedor, até 77 caracteres, normalizada pelo tipo    |
+| `pix_key`           | string | Chave Pix do recebedor                                              |
 | `pix_receiver_name` | string | Até 25 caracteres (limite do BR Code)                               |
 | `pix_receiver_city` | string | Até 15 caracteres (limite do BR Code)                               |
 | `send_slots`        | json   | Ex.: `["09:00","12:00","15:00","18:00"]`, todos entre 09:00 e 18:00 |
@@ -82,17 +82,17 @@ Regras do soft delete:
 
 Cada versão é um registro próprio e um template próprio na Meta **[D5]**.
 
-| Campo                         | Tipo      | Observação                                                                                                   |
-| ----------------------------- | --------- | ------------------------------------------------------------------------------------------------------------ |
-| `name`                        | string    | Nome na Meta, em minúsculas com `_`, inclui a versão (ex.: `cobranca_v2`)                                    |
-| `version`                     | int       |                                                                                                              |
-| `body`                        | text      | Texto com variáveis da lista fechada (`{{nome}}`, `{{descricao}}`, `{{valor}}`, `{{vencimento}}`, `{{pix}}`) |
-| `status`                      | enum      | `rascunho`, `em_analise`, `aprovado`, `rejeitado`, `pausado`                                                 |
-| `meta_category`               | string    | Categoria informada pela Meta (detecta reclassificação)                                                      |
-| `meta_template_id`            | string    | ID retornado na submissão                                                                                    |
-| `rejection_reason`            | text      | Quando houver                                                                                                |
-| `is_active`                   | bool      | No máximo um `true` (garantido por índice parcial no Postgres)                                               |
-| `submitted_at`, `approved_at` | timestamp |                                                                                                              |
+| Campo                         | Tipo      | Observação                                                                                                                                                                         |
+| ----------------------------- | --------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `name`                        | string    | Nome na Meta, em minúsculas com `_`, inclui a versão (ex.: `cobranca_v2`)                                                                                                          |
+| `version`                     | int       |                                                                                                                                                                                    |
+| `body`                        | text      | Texto com variáveis da lista fechada (`{{nome}}`, `{{descricao}}`, `{{valor}}`, `{{vencimento}}`). O botão de URL "Acessar cobrança" é fixo no código e incluído em toda submissão |
+| `status`                      | enum      | `rascunho`, `em_analise`, `aprovado`, `rejeitado`, `pausado`                                                                                                                       |
+| `meta_category`               | string    | Categoria informada pela Meta (detecta reclassificação)                                                                                                                            |
+| `meta_template_id`            | string    | ID retornado na submissão                                                                                                                                                          |
+| `rejection_reason`            | text      | Quando houver                                                                                                                                                                      |
+| `is_active`                   | bool      | No máximo um `true` (garantido por índice parcial no Postgres)                                                                                                                     |
+| `submitted_at`, `approved_at` | timestamp |                                                                                                                                                                                    |
 
 ### `charges`
 
@@ -110,6 +110,7 @@ Cada versão é um registro próprio e um template próprio na Meta **[D5]**.
 | `paid_at`, `canceled_at` | timestamp |                                                                                          |
 | `pix_payload`            | text      | Gerado ao salvar e regerado ao editar                                                    |
 | `txid`                   | string    | Referência da cobrança no Pix (até 25 caracteres alfanuméricos)                          |
+| `public_token`           | string    | Único. Aleatório, longo (ex.: 40+ caracteres), gerado na criação e imutável (RN19)       |
 
 ### `charge_dispatches`
 
@@ -180,7 +181,7 @@ sequenceDiagram
     C->>Q: enfileira um job por cobrança
     Q->>J: executa
     J->>J: verifica template ativo aprovado (RN12) e trava a cobrança
-    J->>M: POST /{phone_number_id}/messages (template + variáveis)
+    J->>M: POST /{phone_number_id}/messages (template + variáveis + token no botão)
     M-->>J: wamid ou erro
     J->>J: cria tentativa: enviada (com wamid) ou falhou
 ```
@@ -214,10 +215,21 @@ Endpoint único `/webhooks/whatsapp`:
 ## 7. Fluxo: templates
 
 1. O usuário escreve o corpo usando só as variáveis da lista fechada (validado no backend).
-2. Ao submeter, o Cobriva chama `POST /{waba_id}/message_templates` com categoria `UTILITY`, idioma `pt_BR`, o corpo e **valores de exemplo** para cada variável (exigidos pela Meta).
+2. Ao submeter, o Cobriva chama `POST /{waba_id}/message_templates` com categoria `UTILITY`, idioma `pt_BR`, o corpo, **valores de exemplo** para cada variável (exigidos pela Meta) e o **botão de URL** "Acessar cobrança", com URL `{APP_URL}/c/{{1}}` e um token de exemplo.
 3. O status passa a `em_analise` e é atualizado pelos webhooks. Um botão "atualizar status" serve de alternativa à espera.
 4. Só um template `aprovado` pode ser ativado. Ativar um desativa o anterior na mesma transação.
 5. Editar um template aprovado cria uma nova versão, que passa pelos passos 1–4 (RN13).
+
+## 7.1 Página pública da cobrança
+
+- **Rota:** `GET /c/{token}`, única rota de interface fora da autenticação, com limite de acessos por minuto.
+- **Busca:** pelo `public_token`. Se o token não existir, responde com uma página neutra (RN18).
+- **Conteúdo conforme o estado financeiro:**
+    - pendente ou vencida: dados de pagamento;
+    - paga ou cancelada: apenas o aviso de estado.
+- **QR code:** gerado no servidor em SVG a partir do `pix_payload`, sem JavaScript.
+- **Privacidade:** nunca exibe telefone ou e-mail do contato. Cabeçalhos `X-Robots-Tag: noindex` e `Referrer-Policy: no-referrer`.
+- **Layout:** página Inertia própria, sem o layout autenticado, com o logotipo e os tokens do styleguide.
 
 ## 8. Frontend
 
@@ -225,7 +237,7 @@ Endpoint único `/webhooks/whatsapp`:
 - **Sem Tailwind:** os estilos vêm do tema do PrimeVue e de CSS próprio com variáveis CSS dos tokens do styleguide.
 - **Ícones:** `@primeicons/vue`, a biblioteca oficial do PrimeVue, com ícones como componentes SVG importados individualmente.
 - **Licença do PrimeVue:** versão 5 sob a Community License gratuita. A chave de licença fica em variável de ambiente, fora do repositório, e é renovada anualmente.
-- Páginas previstas: login, cobranças (lista e formulário), contatos, templates, caixa de entrada e configurações.
+- Páginas previstas: login, cobranças (lista e formulário), contatos, templates, caixa de entrada, configurações e a página pública da cobrança (fora do login).
 - O formato de valores, datas e telefones e as cores de estado serão definidos na implementação (`project.md`, seção 13).
 - **Base do projeto:** o repositório foi criado com o starter kit Vue do Laravel. Ele será adaptado: remoção do shadcn-vue e do que estiver fora do escopo, e troca da camada visual para PrimeVue **[D11]**.
 
@@ -271,4 +283,6 @@ Todas aprovadas em 14/12/2026.
 | Payload Pix inválido                                                                                            | Testes com exemplos de referência e um pagamento real de teste antes de usar               |
 | Cold start do Neon na primeira consulta                                                                         | Aceitável para o uso; timeouts de conexão adequados                                        |
 | E-mail de cobrança em spam                                                                                      | Domínio autenticado e provedor transacional; teste real na E10                             |
+| Enumeração de tokens da página pública                                                                          | Token longo e aleatório, limite de acessos e página neutra para token inválido             |
+| Troca de domínio invalida links e template                                                                      | Domínio estável; nova versão de template se mudar                                          |
 | Chave do PrimeVue ausente ou expirada                                                                           | Variável de ambiente conferida no deploy; renovação anual                                  |
