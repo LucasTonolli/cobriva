@@ -1,7 +1,7 @@
 # Cobriva — Plano de Implementação
 
 > Versão 1.0 · 14/12/2026 · Status: **aprovado**
-> Baseado em `docs/project.md` v1.2 e `docs/architecture.md` v1.0.
+> Baseado em `docs/project.md` v1.5 e `docs/architecture.md` v1.0.
 
 ## 1. Princípios
 

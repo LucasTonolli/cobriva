@@ -1,7 +1,7 @@
 # Cobriva — Arquitetura
 
-> Versão 1.0 · 14/12/2026 · Status: **aprovada**
-> Baseado em `docs/project.md` v1.2. Os pontos marcados com **[D#]** estão detalhados na seção 10, com prós e contras.
+> Versão 1.1 · 14/12/2026 · Status: **aprovada**
+> Baseado em `docs/project.md` v1.5. Os pontos marcados com **[D#]** estão detalhados na seção 10, com prós e contras.
 
 ## 1. Visão geral
 
@@ -54,7 +54,8 @@ Registro único **[D2]**.
 
 | Campo               | Tipo   | Observação                                                          |
 | ------------------- | ------ | ------------------------------------------------------------------- |
-| `pix_key`           | string | Chave Pix do recebedor                                              |
+| `pix_key_type`      | enum   | `cpf`, `cnpj`, `email`, `phone` ou `random`                         |
+| `pix_key`           | string | Chave Pix do recebedor, até 77 caracteres, normalizada pelo tipo    |
 | `pix_receiver_name` | string | Até 25 caracteres (limite do BR Code)                               |
 | `pix_receiver_city` | string | Até 15 caracteres (limite do BR Code)                               |
 | `send_slots`        | json   | Ex.: `["09:00","12:00","15:00","18:00"]`, todos entre 09:00 e 18:00 |
