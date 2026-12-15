@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\ChargeController;
 use App\Http\Controllers\ContactController;
+use App\Http\Controllers\MessageTemplateController;
 use App\Http\Controllers\PublicChargeController;
 use App\Http\Middleware\PreventIndexing;
 use Illuminate\Support\Facades\Route;
@@ -21,7 +22,11 @@ Route::middleware('auth')->group(function () {
     Route::patch('contacts/{contact}/restore', [ContactController::class, 'restore'])
         ->withTrashed()
         ->name('contacts.restore');
-    Route::inertia('templates', 'templates/Index')->name('templates.index');
+    Route::resource('templates', MessageTemplateController::class)->only(['index', 'store', 'update']);
+    Route::post('templates/{template}/submit', [MessageTemplateController::class, 'submit'])->name('templates.submit');
+    Route::post('templates/{template}/refresh-status', [MessageTemplateController::class, 'refreshStatus'])
+        ->name('templates.refresh-status');
+    Route::patch('templates/{template}/activate', [MessageTemplateController::class, 'activate'])->name('templates.activate');
     Route::inertia('inbox', 'inbox/Index')->name('inbox.index');
 });
 

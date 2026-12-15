@@ -24,7 +24,7 @@ class AppServiceProvider extends ServiceProvider
     {
         $this->app->singleton(WhatsAppGateway::class, fn (): WhatsAppGateway => match ($driver = config('services.whatsapp.driver')) {
             'cloud' => new CloudApiWhatsAppGateway(config('services.whatsapp')),
-            'fake' => new FakeWhatsAppGateway,
+            'fake' => new FakeWhatsAppGateway(approvesUnknownTemplates: ! $this->app->runningUnitTests()),
             default => throw new InvalidArgumentException("Unsupported WhatsApp driver [{$driver}]."),
         });
     }
