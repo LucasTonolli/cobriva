@@ -4,7 +4,9 @@ use App\Http\Controllers\ChargeController;
 use App\Http\Controllers\ContactController;
 use App\Http\Controllers\MessageTemplateController;
 use App\Http\Controllers\PublicChargeController;
+use App\Http\Controllers\WhatsAppWebhookController;
 use App\Http\Middleware\PreventIndexing;
+use App\Http\Middleware\VerifyWhatsAppSignature;
 use Illuminate\Support\Facades\Route;
 
 Route::redirect('/', '/charges')->name('home');
@@ -13,6 +15,12 @@ Route::redirect('/', '/charges')->name('home');
 Route::get('c/{token}', PublicChargeController::class)
     ->middleware([PreventIndexing::class, 'throttle:public-charge'])
     ->name('public-charges.show');
+
+// WhatsApp webhooks: Meta's subscription check and the signed notifications.
+Route::get('webhooks/whatsapp', [WhatsAppWebhookController::class, 'verify'])->name('webhooks.whatsapp.verify');
+Route::post('webhooks/whatsapp', [WhatsAppWebhookController::class, 'receive'])
+    ->middleware(VerifyWhatsAppSignature::class)
+    ->name('webhooks.whatsapp.receive');
 
 Route::middleware('auth')->group(function () {
     Route::resource('charges', ChargeController::class)->except(['destroy']);

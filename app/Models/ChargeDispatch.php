@@ -81,4 +81,39 @@ class ChargeDispatch extends Model
     {
         return $this->status === ChargeDispatchStatus::Failed;
     }
+
+    /**
+     * Apply a message status reported by Meta's webhooks. Statuses may arrive
+     * late, out of order or repeated: the time of each one is kept once, and the
+     * status only moves forward, so a late "delivered" never overwrites "read".
+     * A failure is always recorded, and nothing replaces it afterwards.
+     */
+    public function applyMetaStatus(
+        ChargeDispatchStatus $status,
+        CarbonImmutable $at,
+        ?string $errorCode = null,
+        ?string $errorMessage = null,
+    ): void {
+        $timestampColumn = match ($status) {
+            ChargeDispatchStatus::Sent => 'sent_at',
+            ChargeDispatchStatus::Delivered => 'delivered_at',
+            ChargeDispatchStatus::Read => 'read_at',
+            ChargeDispatchStatus::Failed => 'failed_at',
+        };
+
+        if ($this->getAttribute($timestampColumn) === null) {
+            $this->setAttribute($timestampColumn, $at);
+        }
+
+        if ($status->rank() > $this->status->rank()) {
+            $this->status = $status;
+
+            if ($status === ChargeDispatchStatus::Failed) {
+                $this->error_code = $errorCode;
+                $this->error_message = $errorMessage;
+            }
+        }
+
+        $this->save();
+    }
 }

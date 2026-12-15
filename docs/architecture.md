@@ -75,8 +75,8 @@ Variáveis do gateway WhatsApp (chave `whatsapp` em `config/services.php`):
 | `WHATSAPP_ACCESS_TOKEN`        | Token de acesso                                                  |
 | `WHATSAPP_PHONE_NUMBER_ID`     | `phone_number_id` do número dedicado                             |
 | `WHATSAPP_BUSINESS_ACCOUNT_ID` | `waba_id`, usado na submissão de templates                       |
-
-O `app_secret` e o `verify_token` entram com os webhooks (E8).
+| `WHATSAPP_APP_SECRET`          | `app_secret`, valida a assinatura `X-Hub-Signature-256` dos webhooks |
+| `WHATSAPP_VERIFY_TOKEN`        | `verify_token`, responde à verificação do webhook pela Meta     |
 
 O _Reply-To_ do e-mail de cobrança vem de `MAIL_REPLY_TO_ADDRESS` e `MAIL_REPLY_TO_NAME` (chave `charge_reply_to` em `config/mail.php`). Sem endereço, o e-mail sai sem _Reply-To_.
 
@@ -233,6 +233,8 @@ Endpoint único `/webhooks/whatsapp`:
 | Status de template                                         | Atualiza o status do template (aprovado, rejeitado com motivo, pausado).                                                                          |
 | Mudança de categoria de template                           | Atualiza `meta_category` e exibe alerta se deixar de ser utilidade.                                                                               |
 
+Ordem dos status de mensagem: `enviada` < `entregue` < `lida`. O status só avança, mas o horário de cada evento é guardado uma vez, mesmo se ele chegar atrasado. `failed` é terminal: depois dele, nenhum status o substitui, e a cobrança pode ser reenviada (RN08). Cada POST é um registro em `webhook_events`, e `wamid` ou template desconhecidos são ignorados sem erro.
+
 ## 7. Fluxo: templates
 
 1. O usuário escreve o corpo usando só as variáveis da lista fechada (validado no backend).
@@ -295,7 +297,7 @@ Todas aprovadas em 14/12/2026.
 | D3   | Credenciais Meta      | Variáveis de ambiente                                                                                                                           | Segredos fora do banco; padrão do Laravel Cloud                                  | Trocar o token exige alterar o ambiente, não a UI                                                             |
 | D4 ✔ | Exclusão de contato   | **Aprovado:** soft delete, com unicidade de telefone só entre contatos ativos                                                                   | Preserva o histórico de cobranças e mensagens; o telefone pode ser reaproveitado | Restauração pode conflitar com contato ativo (bloqueada)                                                      |
 | D5   | Versões de template   | Um registro e um template na Meta por versão                                                                                                    | Simples, histórico claro, evita limites de edição da Meta                        | Acumula templates antigos na conta Meta                                                                       |
-| D6   | Log bruto de webhooks | Sim, com limpeza periódica                                                                                                                      | Depuração e reprocessamento                                                      | Volume de dados (pequeno neste uso)                                                                           |
+| D6   | Log bruto de webhooks | Sim, com limpeza diária (09:00 SP) dos eventos com mais de 30 dias                                                                                                                  | Depuração e reprocessamento                                                      | Volume de dados (pequeno neste uso)                                                                           |
 | D7   | Gerador Pix           | Implementação própria com testes                                                                                                                | Sem dependência; formato pequeno e estável                                       | Risco de erro no CRC ou nos campos, mitigado por testes                                                       |
 | D8   | Agendamento           | Comando de hora em hora que envia o que venceu                                                                                                  | Robusto a atrasos; horários mudam sem deploy                                     | Envio pode ocorrer até 1h após o slot se o comando falhar uma vez                                             |
 | D9   | Novas tentativas      | Automáticas só para erros transitórios (até 3)                                                                                                  | Evita falhas por instabilidade momentânea                                        | Um pouco mais de lógica                                                                                       |
