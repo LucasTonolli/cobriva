@@ -25,4 +25,5 @@ export type Charge = {
 export type ChargeWithPix = Charge & {
     pix_payload: string;
     txid: string;
+    public_token: string;
 };

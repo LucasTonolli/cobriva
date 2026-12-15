@@ -4,6 +4,7 @@ import ConfirmationService from 'primevue/confirmationservice';
 import ToastService from 'primevue/toastservice';
 import AppLayout from '@/layouts/AppLayout.vue';
 import AuthLayout from '@/layouts/AuthLayout.vue';
+import PublicLayout from '@/layouts/PublicLayout.vue';
 import { ptBR } from '@/theme/locale';
 import { CobrivaPreset } from '@/theme/preset';
 
@@ -11,7 +12,13 @@ const appName = import.meta.env.VITE_APP_NAME || 'Cobriva';
 
 void createInertiaApp({
     title: (title) => (title ? `${title} · ${appName}` : appName),
-    layout: (name) => (name.startsWith('auth/') ? AuthLayout : AppLayout),
+    layout: (name) => {
+        if (name.startsWith('auth/')) {
+            return AuthLayout;
+        }
+
+        return name.startsWith('public/') ? PublicLayout : AppLayout;
+    },
     withApp: (app) => {
         app.use(PrimeVue, {
             license: import.meta.env.VITE_PRIMEUI_LICENSE,

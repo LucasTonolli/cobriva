@@ -32,6 +32,7 @@ use Illuminate\Support\Str;
  * @property Carbon|null $canceled_at
  * @property string $pix_payload
  * @property string $txid
+ * @property string $public_token
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  * @property-read Contact $contact
@@ -48,6 +49,11 @@ class Charge extends Model
     public const int TXID_LENGTH = 25;
 
     /**
+     * Length of the token of the public page (RN19).
+     */
+    public const int PUBLIC_TOKEN_LENGTH = 48;
+
+    /**
      * The model's default values for attributes.
      *
      * @var array<string, mixed>
@@ -55,6 +61,16 @@ class Charge extends Model
     protected $attributes = [
         'financial_status' => ChargeFinancialStatus::Pending->value,
     ];
+
+    /**
+     * Give every new charge its public page token, never changed afterwards (RN19).
+     */
+    protected static function booted(): void
+    {
+        static::creating(function (Charge $charge): void {
+            $charge->public_token = Str::random(self::PUBLIC_TOKEN_LENGTH);
+        });
+    }
 
     /**
      * Get the attributes that should be cast.

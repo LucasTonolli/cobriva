@@ -81,6 +81,7 @@ class ChargeController extends Controller
                 ...$this->present($charge),
                 'pix_payload' => $charge->pix_payload,
                 'txid' => $charge->txid,
+                'public_token' => $charge->public_token,
             ],
         ]);
     }
