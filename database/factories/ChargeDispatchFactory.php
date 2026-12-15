@@ -2,6 +2,7 @@
 
 namespace Database\Factories;
 
+use App\Enums\ChargeChannel;
 use App\Enums\ChargeDispatchStatus;
 use App\Models\Charge;
 use App\Models\ChargeDispatch;
@@ -22,6 +23,7 @@ class ChargeDispatchFactory extends Factory
     {
         return [
             'charge_id' => Charge::factory(),
+            'channel' => ChargeChannel::WhatsApp,
             'message_template_id' => MessageTemplate::factory()->approved(),
             'status' => ChargeDispatchStatus::Sent,
             'wamid' => 'wamid.'.fake()->unique()->bothify('????????????????'),
@@ -36,6 +38,18 @@ class ChargeDispatchFactory extends Factory
     {
         return $this->state(fn (array $attributes) => [
             'status' => ChargeDispatchStatus::Sent,
+        ]);
+    }
+
+    /**
+     * An e-mail attempt, without template nor wamid (RN17).
+     */
+    public function email(): static
+    {
+        return $this->state(fn (array $attributes) => [
+            'channel' => ChargeChannel::Email,
+            'message_template_id' => null,
+            'wamid' => null,
         ]);
     }
 

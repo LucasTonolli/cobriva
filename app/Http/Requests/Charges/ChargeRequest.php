@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Charges;
 
+use App\Enums\ChargeChannel;
 use App\Enums\PixKeyType;
 use App\Models\Charge;
 use App\Models\Contact;
@@ -48,6 +49,7 @@ class ChargeRequest extends FormRequest
                 'integer',
                 Rule::exists(Contact::class, 'id')->withoutTrashed(),
             ],
+            'channel' => ['required', Rule::enum(ChargeChannel::class)],
             'amount_cents' => ['required', 'integer', 'min:1', 'max:'.self::MAX_AMOUNT_CENTS],
             'description' => ['required', 'string', 'max:255'],
             'due_date' => ['required', 'date_format:Y-m-d'],
@@ -83,8 +85,9 @@ class ChargeRequest extends FormRequest
     }
 
     /**
-     * Get the "after" validation callables: Pix receiver configured and send moment in the future (RN05).
-     * The default key is needed only when the charge has no specific key (RN20).
+     * Get the "after" validation callables: Pix receiver configured, send moment in the future (RN05)
+     * and an e-mail for the e-mail channel (RN16). The default key is needed only when the charge
+     * has no specific key (RN20).
      *
      * @return array<int, callable(Validator): void>
      */
@@ -98,6 +101,16 @@ class ChargeRequest extends FormRequest
 
                 if ($isKeyMissing || blank($settings->pix_receiver_name) || blank($settings->pix_receiver_city)) {
                     $validator->errors()->add('pix', __('Configure the Pix receiver in the settings before saving charges.'));
+                }
+            },
+            function (Validator $validator): void {
+                if ($validator->errors()->hasAny(['contact_id', 'channel'])
+                    || $this->enum('channel', ChargeChannel::class) !== ChargeChannel::Email) {
+                    return;
+                }
+
+                if (blank(Contact::query()->find($this->integer('contact_id'))?->email)) {
+                    $validator->errors()->add('channel', __('The contact has no e-mail. Choose WhatsApp or add an e-mail to the contact.'));
                 }
             },
             function (Validator $validator): void {
@@ -137,6 +150,7 @@ class ChargeRequest extends FormRequest
     {
         return [
             'contact_id' => __('contact'),
+            'channel' => __('channel'),
             'amount_cents' => __('amount'),
             'description' => __('description'),
             'due_date' => __('due date'),

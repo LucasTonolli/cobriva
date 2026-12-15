@@ -1,5 +1,6 @@
 <?php
 
+use App\Enums\ChargeChannel;
 use App\Enums\ChargeDispatchStatus;
 use App\Enums\ChargeFinancialStatus;
 use App\Models\Charge;
@@ -24,6 +25,7 @@ function validCharge(Contact $contact, array $overrides = []): array
 {
     return [
         'contact_id' => $contact->id,
+        'channel' => 'whatsapp',
         'amount_cents' => 123456,
         'description' => 'Aluguel de março',
         'due_date' => '2027-03-20',
@@ -144,6 +146,51 @@ test('the database refuses an amount that is not positive', function () {
         ->toThrow(QueryException::class);
 });
 
+test('the channel must be WhatsApp or e-mail', function (?string $channel) {
+    $this->travelTo(Carbon::parse('2027-03-10 12:00', 'UTC'));
+    Setting::factory()->create();
+
+    $this->actingAs(User::factory()->create())
+        ->post(route('charges.store'), validCharge(Contact::factory()->create(), ['channel' => $channel]))
+        ->assertSessionHasErrors('channel');
+
+    expect(Charge::query()->exists())->toBeFalse();
+})->with([
+    'missing' => [null],
+    'unknown' => ['sms'],
+]);
+
+test('the e-mail channel needs a contact with an e-mail', function () {
+    $this->travelTo(Carbon::parse('2027-03-10 12:00', 'UTC'));
+    Setting::factory()->create();
+
+    $this->actingAs(User::factory()->create())
+        ->post(route('charges.store'), validCharge(Contact::factory()->withoutEmail()->create(), ['channel' => 'email']))
+        ->assertSessionHasErrors(['channel' => 'O contato não tem e-mail. Escolha WhatsApp ou cadastre um e-mail no contato.']);
+
+    expect(Charge::query()->exists())->toBeFalse();
+});
+
+test('a charge is saved with the e-mail channel and can be switched back to WhatsApp', function () {
+    $this->travelTo(Carbon::parse('2027-03-10 12:00', 'UTC'));
+    Setting::factory()->create();
+    $contact = Contact::factory()->create(['email' => 'maria@example.com']);
+    $user = User::factory()->create();
+
+    $this->actingAs($user)
+        ->post(route('charges.store'), validCharge($contact, ['channel' => 'email']))
+        ->assertSessionHasNoErrors();
+
+    $charge = Charge::query()->sole();
+    expect($charge->channel)->toBe(ChargeChannel::Email);
+
+    $this->actingAs($user)
+        ->put(route('charges.update', $charge), validCharge($contact, ['channel' => 'whatsapp']))
+        ->assertSessionHasNoErrors();
+
+    expect($charge->fresh()?->channel)->toBe(ChargeChannel::WhatsApp);
+});
+
 test('the send slot must be one of the configured slots', function () {
     $this->travelTo(Carbon::parse('2027-03-10 12:00', 'UTC'));
     Setting::factory()->create(['send_slots' => ['09:00', '15:00']]);
@@ -199,9 +246,9 @@ test('a charge cannot be saved before the Pix receiver is configured', function 
     expect(Charge::count())->toBe(0);
 });
 
-test('the form lists the active contacts, the send slots, the Pix key types and what is configured', function () {
+test('the form lists the active contacts, the channels, the send slots, the Pix key types and what is configured', function () {
     Setting::factory()->create(['send_slots' => ['09:00', '15:00'], 'pix_key' => null, 'pix_key_type' => null]);
-    Contact::factory()->create(['name' => 'Bruno']);
+    Contact::factory()->withoutEmail()->create(['name' => 'Bruno']);
     Contact::factory()->create(['name' => 'Ana']);
     Contact::factory()->trashed()->create(['name' => 'Carla']);
 
@@ -212,8 +259,11 @@ test('the form lists the active contacts, the send slots, the Pix key types and 
             ->component('charges/Form')
             ->where('charge', null)
             ->where('contacts.0.name', 'Ana')
+            ->where('contacts.0.has_email', true)
             ->where('contacts.1.name', 'Bruno')
+            ->where('contacts.1.has_email', false)
             ->has('contacts', 2)
+            ->where('channels', [['value' => 'whatsapp', 'label' => 'WhatsApp'], ['value' => 'email', 'label' => 'E-mail']])
             ->where('sendSlots', ['09:00', '15:00'])
             ->where('isReceiverConfigured', true)
             ->where('hasDefaultPixKey', false)

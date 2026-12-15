@@ -9,11 +9,14 @@ export type ChargeSendStatus =
     | 'lida'
     | 'falhou';
 
+export type ChargeChannel = 'whatsapp' | 'email';
+
 export type Option<T extends string> = { value: T; label: string };
 
 export type Charge = {
     id: number;
     contact: { id: number; name: string; is_deleted: boolean };
+    channel: Option<ChargeChannel>;
     amount_cents: number;
     description: string;
     due_date: string;

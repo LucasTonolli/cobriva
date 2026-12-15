@@ -2,6 +2,7 @@
 
 namespace Database\Factories;
 
+use App\Enums\ChargeChannel;
 use App\Enums\ChargeFinancialStatus;
 use App\Enums\PixKeyType;
 use App\Models\Charge;
@@ -25,6 +26,7 @@ class ChargeFactory extends Factory
 
         return [
             'contact_id' => Contact::factory(),
+            'channel' => ChargeChannel::WhatsApp,
             'amount_cents' => fake()->numberBetween(1_000, 50_000),
             'description' => fake()->sentence(3),
             'due_date' => now($timezone)->addWeek()->toDateString(),
@@ -52,6 +54,16 @@ class ChargeFactory extends Factory
     {
         return $this->state(fn (array $attributes) => [
             'financial_status' => ChargeFinancialStatus::Pending,
+        ]);
+    }
+
+    /**
+     * A charge sent by e-mail (RN16).
+     */
+    public function email(): static
+    {
+        return $this->state(fn (array $attributes) => [
+            'channel' => ChargeChannel::Email,
         ]);
     }
 

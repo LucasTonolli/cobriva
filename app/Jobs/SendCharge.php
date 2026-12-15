@@ -2,7 +2,9 @@
 
 namespace App\Jobs;
 
+use App\Enums\ChargeChannel;
 use App\Enums\MessageTemplateStatus;
+use App\Mail\ChargeMail;
 use App\Models\Charge;
 use App\Models\MessageTemplate;
 use App\Support\TemplateBody;
@@ -15,14 +17,18 @@ use Illuminate\Queue\Attributes\MaxExceptions;
 use Illuminate\Queue\Attributes\Tries;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Mail;
+use Symfony\Component\Mailer\Exception\TransportExceptionInterface;
 use Throwable;
 
 /**
- * Send a charge to its contact with the active template, recording the attempt.
+ * Send a charge to its contact through its channel, recording the attempt:
+ * WhatsApp with the active template, or the e-mail (RN16, RN17).
  *
  * A charge is sent at most once per attempt: the job holds a lock per charge
  * and checks again, inside it, that the charge is still waiting for this send.
- * Transient failures are retried a few times; permanent ones fail at once (D9).
+ * Transient WhatsApp failures are retried a few times; permanent ones, and
+ * every e-mail failure, fail at once (D9).
  */
 #[Tries(self::MAX_ATTEMPTS)]
 #[MaxExceptions(1)]
@@ -48,6 +54,16 @@ class SendCharge implements ShouldQueue
     public const string NO_ACTIVE_TEMPLATE = 'no_active_template';
 
     /**
+     * Error code of an e-mail attempt to a contact without e-mail (RN16).
+     */
+    public const string CONTACT_WITHOUT_EMAIL = 'contact_without_email';
+
+    /**
+     * Error code of an e-mail refused by the provider (RN17).
+     */
+    public const string MAIL_ERROR = 'mail_error';
+
+    /**
      * Seconds the lock of a charge is held at most.
      */
     private const int LOCK_SECONDS = 120;
@@ -68,9 +84,14 @@ class SendCharge implements ShouldQueue
         Cache::lock($this->lockKey(), self::LOCK_SECONDS)->get(function () use ($gateway): void {
             $charge = $this->chargeAwaitingThisSend();
 
-            if ($charge !== null) {
-                $this->send($charge, $gateway);
+            if ($charge === null) {
+                return;
             }
+
+            match ($charge->channel) {
+                ChargeChannel::WhatsApp => $this->sendWhatsApp($charge, $gateway),
+                ChargeChannel::Email => $this->sendEmail($charge),
+            };
         });
     }
 
@@ -82,11 +103,13 @@ class SendCharge implements ShouldQueue
         Cache::lock($this->lockKey(), self::LOCK_SECONDS)->get(function () use ($exception): void {
             $charge = $this->chargeAwaitingThisSend();
 
-            $charge?->recordFailure(MessageTemplate::active(), 'unexpected_error', $exception?->getMessage() ?? __('Unexpected error.'));
+            $template = $charge?->channel === ChargeChannel::WhatsApp ? MessageTemplate::active() : null;
+
+            $charge?->recordFailure($template, 'unexpected_error', $exception?->getMessage() ?? __('Unexpected error.'));
         });
     }
 
-    private function send(Charge $charge, WhatsAppGateway $gateway): void
+    private function sendWhatsApp(Charge $charge, WhatsAppGateway $gateway): void
     {
         $template = MessageTemplate::active();
 
@@ -122,6 +145,33 @@ class SendCharge implements ShouldQueue
         }
 
         $charge->recordSent($template, $sent->wamid);
+    }
+
+    /**
+     * Send the e-mail of the charge. It is sent or failed, with no retry and no
+     * template (RN17), and needs the contact's e-mail at the time of sending (RN16).
+     */
+    private function sendEmail(Charge $charge): void
+    {
+        $email = $charge->contact->email;
+
+        if (blank($email)) {
+            $charge->recordFailure(null, self::CONTACT_WITHOUT_EMAIL, __('The contact has no e-mail.'));
+
+            return;
+        }
+
+        try {
+            Mail::to($email)->send(new ChargeMail($charge));
+        } catch (TransportExceptionInterface $exception) {
+            Log::warning('Charge e-mail failed', ['charge' => $charge->id]);
+
+            $charge->recordFailure(null, self::MAIL_ERROR, $exception->getMessage());
+
+            return;
+        }
+
+        $charge->recordSent();
     }
 
     /**

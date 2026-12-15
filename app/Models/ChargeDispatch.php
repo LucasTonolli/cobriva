@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\ChargeChannel;
 use App\Enums\ChargeDispatchStatus;
 use Carbon\CarbonImmutable;
 use Database\Factories\ChargeDispatchFactory;
@@ -15,7 +16,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  *
  * @property int $id
  * @property int $charge_id
- * @property int|null $message_template_id
+ * @property ChargeChannel $channel
+ * @property int|null $message_template_id Null for e-mail
  * @property ChargeDispatchStatus $status
  * @property string|null $wamid
  * @property string|null $error_code
@@ -29,7 +31,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property-read Charge $charge
  * @property-read MessageTemplate|null $messageTemplate
  */
-#[Fillable(['message_template_id', 'status', 'wamid', 'error_code', 'error_message', 'sent_at', 'failed_at'])]
+#[Fillable(['channel', 'message_template_id', 'status', 'wamid', 'error_code', 'error_message', 'sent_at', 'failed_at'])]
 class ChargeDispatch extends Model
 {
     /** @use HasFactory<ChargeDispatchFactory> */
@@ -43,6 +45,7 @@ class ChargeDispatch extends Model
     protected function casts(): array
     {
         return [
+            'channel' => ChargeChannel::class,
             'status' => ChargeDispatchStatus::class,
             'sent_at' => 'datetime',
             'delivered_at' => 'datetime',

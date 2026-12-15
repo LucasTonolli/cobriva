@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\ChargeChannel;
 use App\Enums\ChargeDispatchStatus;
 use App\Enums\ChargeFinancialStatus;
 use App\Enums\ChargeSendStatus;
@@ -26,6 +27,7 @@ use Illuminate\Support\Str;
  *
  * @property int $id
  * @property int $contact_id
+ * @property ChargeChannel $channel
  * @property int $amount_cents
  * @property string $description
  * @property Carbon $due_date
@@ -45,7 +47,7 @@ use Illuminate\Support\Str;
  * @property-read Contact $contact
  * @property-read ChargeDispatch|null $latestDispatch
  */
-#[Fillable(['contact_id', 'amount_cents', 'description', 'due_date', 'send_date', 'send_slot', 'pix_key_type', 'pix_key'])]
+#[Fillable(['contact_id', 'channel', 'amount_cents', 'description', 'due_date', 'send_date', 'send_slot', 'pix_key_type', 'pix_key'])]
 class Charge extends Model
 {
     /** @use HasFactory<ChargeFactory> */
@@ -68,6 +70,7 @@ class Charge extends Model
      */
     protected $attributes = [
         'financial_status' => ChargeFinancialStatus::Pending->value,
+        'channel' => ChargeChannel::WhatsApp->value,
     ];
 
     /**
@@ -88,6 +91,7 @@ class Charge extends Model
     protected function casts(): array
     {
         return [
+            'channel' => ChargeChannel::class,
             'amount_cents' => 'integer',
             'due_date' => 'date:Y-m-d',
             'send_date' => 'date:Y-m-d',
@@ -197,12 +201,13 @@ class Charge extends Model
     }
 
     /**
-     * Record an attempt accepted by Meta.
+     * Record an attempt accepted by Meta or by the e-mail provider. An e-mail
+     * has neither template nor wamid (RN17).
      */
-    public function recordSent(MessageTemplate $template, string $wamid): ChargeDispatch
+    public function recordSent(?MessageTemplate $template = null, ?string $wamid = null): ChargeDispatch
     {
         return $this->recordDispatch([
-            'message_template_id' => $template->id,
+            'message_template_id' => $template?->id,
             'status' => ChargeDispatchStatus::Sent,
             'wamid' => $wamid,
             'sent_at' => now(),
@@ -352,13 +357,13 @@ class Charge extends Model
     }
 
     /**
-     * Create a send attempt and make it the latest one.
+     * Create a send attempt through the charge's channel and make it the latest one.
      *
      * @param  array<string, mixed>  $attributes
      */
     private function recordDispatch(array $attributes): ChargeDispatch
     {
-        $dispatch = $this->dispatches()->create($attributes);
+        $dispatch = $this->dispatches()->create(['channel' => $this->channel, ...$attributes]);
         $this->setRelation('latestDispatch', $dispatch);
 
         return $dispatch;
