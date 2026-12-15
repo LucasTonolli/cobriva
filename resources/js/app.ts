@@ -1,5 +1,6 @@
 import { createInertiaApp } from '@inertiajs/vue3';
 import PrimeVue from 'primevue/config';
+import ConfirmationService from 'primevue/confirmationservice';
 import ToastService from 'primevue/toastservice';
 import AppLayout from '@/layouts/AppLayout.vue';
 import AuthLayout from '@/layouts/AuthLayout.vue';
@@ -21,6 +22,7 @@ void createInertiaApp({
             },
         });
         app.use(ToastService);
+        app.use(ConfirmationService);
     },
     progress: {
         color: '#0F766E',
