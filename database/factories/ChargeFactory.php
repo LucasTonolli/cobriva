@@ -3,6 +3,7 @@
 namespace Database\Factories;
 
 use App\Enums\ChargeFinancialStatus;
+use App\Enums\PixKeyType;
 use App\Models\Charge;
 use App\Models\Contact;
 use App\Models\Setting;
@@ -51,6 +52,17 @@ class ChargeFactory extends Factory
     {
         return $this->state(fn (array $attributes) => [
             'financial_status' => ChargeFinancialStatus::Pending,
+        ]);
+    }
+
+    /**
+     * A charge with its own Pix key instead of the default one (RN20).
+     */
+    public function withSpecificPixKey(): static
+    {
+        return $this->state(fn (array $attributes) => [
+            'pix_key_type' => PixKeyType::Email,
+            'pix_key' => 'outra@example.com',
         ]);
     }
 

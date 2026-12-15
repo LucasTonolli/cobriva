@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Enums\ChargeFinancialStatus;
 use App\Enums\ChargeSendStatus;
 use App\Enums\ChargeStatus;
+use App\Enums\PixKeyType;
 use App\Support\PixPayload;
 use Database\Factories\ChargeFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -30,6 +31,8 @@ use Illuminate\Support\Str;
  * @property ChargeFinancialStatus $financial_status
  * @property Carbon|null $paid_at
  * @property Carbon|null $canceled_at
+ * @property PixKeyType|null $pix_key_type
+ * @property string|null $pix_key
  * @property string $pix_payload
  * @property string $txid
  * @property string $public_token
@@ -37,7 +40,7 @@ use Illuminate\Support\Str;
  * @property Carbon|null $updated_at
  * @property-read Contact $contact
  */
-#[Fillable(['contact_id', 'amount_cents', 'description', 'due_date', 'send_date', 'send_slot'])]
+#[Fillable(['contact_id', 'amount_cents', 'description', 'due_date', 'send_date', 'send_slot', 'pix_key_type', 'pix_key'])]
 class Charge extends Model
 {
     /** @use HasFactory<ChargeFactory> */
@@ -87,6 +90,7 @@ class Charge extends Model
             'financial_status' => ChargeFinancialStatus::class,
             'paid_at' => 'datetime',
             'canceled_at' => 'datetime',
+            'pix_key_type' => PixKeyType::class,
         ];
     }
 
@@ -139,6 +143,14 @@ class Charge extends Model
     }
 
     /**
+     * Determine whether the charge uses its own Pix key instead of the default one (RN20).
+     */
+    public function usesSpecificPixKey(): bool
+    {
+        return $this->pix_key !== null;
+    }
+
+    /**
      * Mark the charge as paid. Only pending charges can be paid.
      */
     public function markAsPaid(): void
@@ -170,15 +182,17 @@ class Charge extends Model
     }
 
     /**
-     * Generate the static Pix payload with the current receiver settings,
-     * creating the txid on the first time.
+     * Generate the static Pix payload with the charge's specific key or the
+     * default one, and the receiver name and city of the settings (RN20),
+     * creating the txid on the first time. The payload is stored, so later
+     * changes to the settings do not affect it (RN21).
      */
     public function refreshPix(Setting $settings): void
     {
         $this->txid = $this->getAttribute('txid') ?? self::generateTxid();
 
         $this->pix_payload = PixPayload::generate(
-            (string) $settings->pix_key,
+            (string) ($this->pix_key ?? $settings->pix_key),
             (string) $settings->pix_receiver_name,
             (string) $settings->pix_receiver_city,
             $this->amount_cents,

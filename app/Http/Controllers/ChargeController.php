@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Enums\ChargeSendStatus;
 use App\Enums\ChargeStatus;
+use App\Enums\PixKeyType;
 use App\Http\Requests\Charges\ChargeRequest;
 use App\Models\Charge;
 use App\Models\Contact;
@@ -59,7 +60,7 @@ class ChargeController extends Controller
      */
     public function store(ChargeRequest $request): RedirectResponse
     {
-        $charge = new Charge($request->validated());
+        $charge = new Charge($request->chargeAttributes());
         $charge->schedule();
         $charge->refreshPix(Setting::current());
         $charge->save();
@@ -111,7 +112,7 @@ class ChargeController extends Controller
             return $this->refuse($charge, __('This charge can no longer be edited.'));
         }
 
-        $charge->fill($request->validated());
+        $charge->fill($request->chargeAttributes());
         $charge->schedule();
         $charge->refreshPix(Setting::current());
         $charge->save();
@@ -166,7 +167,10 @@ class ChargeController extends Controller
     /**
      * Get the options of the charge form.
      *
-     * @return array{contacts: list<array{id: int, name: string}>, sendSlots: list<string>, isPixConfigured: bool}
+     * The default key is reported apart from the receiver, because a charge with
+     * a specific key needs only the receiver name and city (RN20).
+     *
+     * @return array{contacts: list<array{id: int, name: string}>, sendSlots: list<string>, isReceiverConfigured: bool, hasDefaultPixKey: bool, pixKeyTypes: list<array{value: string, label: string}>}
      */
     private function formOptions(): array
     {
@@ -180,9 +184,9 @@ class ChargeController extends Controller
                 ->map(fn (Contact $contact): array => ['id' => $contact->id, 'name' => $contact->name])
                 ->all()),
             'sendSlots' => $settings->send_slots,
-            'isPixConfigured' => filled($settings->pix_key)
-                && filled($settings->pix_receiver_name)
-                && filled($settings->pix_receiver_city),
+            'isReceiverConfigured' => filled($settings->pix_receiver_name) && filled($settings->pix_receiver_city),
+            'hasDefaultPixKey' => filled($settings->pix_key),
+            'pixKeyTypes' => PixKeyType::options(),
         ];
     }
 
@@ -213,6 +217,11 @@ class ChargeController extends Controller
             'send_status' => $sendStatus ? ['value' => $sendStatus->value, 'label' => $sendStatus->label()] : null,
             'paid_at' => $charge->paid_at?->toIso8601String(),
             'canceled_at' => $charge->canceled_at?->toIso8601String(),
+            'pix_key' => $charge->pix_key_type !== null && $charge->pix_key !== null ? [
+                'type' => $charge->pix_key_type->value,
+                'type_label' => $charge->pix_key_type->label(),
+                'key' => $charge->pix_key,
+            ] : null,
             'public_url' => route('public-charges.show', $charge->public_token),
             'can_edit' => $charge->isEditable(),
             'can_pay' => $charge->isPending(),

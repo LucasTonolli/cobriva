@@ -4,17 +4,14 @@ import Spinner from '@primeicons/vue/spinner';
 import Trash from '@primeicons/vue/trash';
 import { Head, useForm } from '@inertiajs/vue3';
 import Button from 'primevue/button';
-import InputMask from 'primevue/inputmask';
 import InputText from 'primevue/inputtext';
-import Select from 'primevue/select';
-import { computed } from 'vue';
-import type { HTMLAttributes } from 'vue';
 import SettingsController from '@/actions/App/Http/Controllers/Settings/SettingsController';
 import InputError from '@/components/InputError.vue';
 import PageHeader from '@/components/PageHeader.vue';
+import PixKeyFields from '@/components/PixKeyFields.vue';
 import SectionHeader from '@/components/SectionHeader.vue';
-
-type PixKeyType = 'cpf' | 'cnpj' | 'email' | 'phone' | 'random';
+import { toPixKeyInputValue } from '@/lib/pixKey';
+import type { PixKeyType, PixKeyTypeOption } from '@/lib/pixKey';
 
 type Settings = {
     pix_key_type: PixKeyType | null;
@@ -26,79 +23,27 @@ type Settings = {
 
 const props = defineProps<{
     settings: Settings;
-    pixKeyTypes: { value: PixKeyType; label: string }[];
+    pixKeyTypes: PixKeyTypeOption[];
 }>();
 
 const FIRST_SLOT = '09:00';
 const LAST_SLOT = '18:00';
 
-/**
- * Input settings for each key type. In masks, 9 is a digit and * is a letter or
- * digit. The server strips the punctuation and validates the key.
- */
-const PIX_KEY_INPUTS: Record<
-    PixKeyType,
-    {
-        mask?: string;
-        placeholder: string;
-        help: string;
-        inputmode: HTMLAttributes['inputmode'];
-    }
-> = {
-    cpf: {
-        mask: '999.999.999-99',
-        placeholder: '000.000.000-00',
-        help: 'O CPF cadastrado como chave no seu banco.',
-        inputmode: 'numeric',
-    },
-    cnpj: {
-        mask: '**.***.***/****-99',
-        placeholder: '00.000.000/0000-00',
-        help: 'Aceita também o CNPJ alfanumérico.',
-        inputmode: 'text',
-    },
-    email: {
-        placeholder: 'nome@exemplo.com',
-        help: 'O e-mail cadastrado como chave no seu banco.',
-        inputmode: 'email',
-    },
-    phone: {
-        mask: '(99) 99999-9999',
-        placeholder: '(11) 91234-5678',
-        help: 'Celular com DDD. O +55 é adicionado automaticamente.',
-        inputmode: 'tel',
-    },
-    random: {
-        mask: '********-****-****-****-************',
-        placeholder: '123e4567-e89b-12d3-a456-426614174000',
-        help: 'A chave aleatória gerada pelo banco.',
-        inputmode: 'text',
-    },
-};
-
-/**
- * The phone is stored in E.164; the mask expects only the area code and number.
- */
-const toInputValue = (type: PixKeyType | null, key: string | null): string =>
-    type === 'phone' ? (key ?? '').replace(/^\+55/, '') : (key ?? '');
-
 const form = useForm({
     pix_key_type: props.settings.pix_key_type,
-    pix_key: toInputValue(props.settings.pix_key_type, props.settings.pix_key),
+    pix_key: toPixKeyInputValue(
+        props.settings.pix_key_type,
+        props.settings.pix_key,
+    ),
     pix_receiver_name: props.settings.pix_receiver_name ?? '',
     pix_receiver_city: props.settings.pix_receiver_city ?? '',
     send_slots: [...props.settings.send_slots],
 });
 
-const pixKeyInput = computed(() =>
-    form.pix_key_type ? PIX_KEY_INPUTS[form.pix_key_type] : undefined,
-);
-
 /**
- * Each type has its own format, so a key typed for another type is discarded.
+ * Each type has its own format, so the errors of the previous type are cleared.
  */
 const changePixKeyType = (): void => {
-    form.pix_key = '';
     form.clearErrors('pix_key_type', 'pix_key');
 };
 
@@ -123,7 +68,10 @@ const submit = (): void => {
         onSuccess: (page) => {
             const saved = (page.props as unknown as { settings: Settings })
                 .settings;
-            form.pix_key = toInputValue(saved.pix_key_type, saved.pix_key);
+            form.pix_key = toPixKeyInputValue(
+                saved.pix_key_type,
+                saved.pix_key,
+            );
             form.send_slots = [...saved.send_slots];
             form.defaults();
         },
@@ -147,65 +95,14 @@ const submit = (): void => {
                 />
 
                 <div class="settings__panel settings__fields">
-                    <div class="field">
-                        <label id="pix_key_type-label">Tipo de chave</label>
-                        <Select
-                            v-model="form.pix_key_type"
-                            :options="pixKeyTypes"
-                            optionLabel="label"
-                            optionValue="value"
-                            placeholder="Selecione o tipo"
-                            fluid
-                            ariaLabelledby="pix_key_type-label"
-                            :invalid="Boolean(form.errors.pix_key_type)"
-                            @change="changePixKeyType"
-                        />
-                        <InputError :message="form.errors.pix_key_type" />
-                    </div>
-
-                    <div class="field">
-                        <label for="pix_key">Chave Pix</label>
-                        <InputMask
-                            v-if="pixKeyInput?.mask"
-                            :key="form.pix_key_type ?? ''"
-                            id="pix_key"
-                            v-model="form.pix_key"
-                            :mask="pixKeyInput.mask"
-                            :placeholder="pixKeyInput.placeholder"
-                            :autoClear="false"
-                            fluid
-                            :pt="{
-                                pcInputText: {
-                                    root: {
-                                        inputmode: pixKeyInput.inputmode,
-                                        autocomplete: 'off',
-                                    },
-                                },
-                            }"
-                            aria-describedby="pix_key-help"
-                            :invalid="Boolean(form.errors.pix_key)"
-                        />
-                        <InputText
-                            v-else
-                            id="pix_key"
-                            v-model="form.pix_key"
-                            fluid
-                            maxlength="77"
-                            autocomplete="off"
-                            :placeholder="pixKeyInput?.placeholder"
-                            :inputmode="pixKeyInput?.inputmode"
-                            :disabled="!form.pix_key_type"
-                            aria-describedby="pix_key-help"
-                            :invalid="Boolean(form.errors.pix_key)"
-                        />
-                        <small id="pix_key-help" class="text-muted">
-                            {{
-                                pixKeyInput?.help ??
-                                'Escolha primeiro o tipo de chave.'
-                            }}
-                        </small>
-                        <InputError :message="form.errors.pix_key" />
-                    </div>
+                    <PixKeyFields
+                        v-model:type="form.pix_key_type"
+                        v-model:pixKey="form.pix_key"
+                        :types="pixKeyTypes"
+                        :typeError="form.errors.pix_key_type"
+                        :keyError="form.errors.pix_key"
+                        @typeChange="changePixKeyType"
+                    />
 
                     <div class="field">
                         <label for="pix_receiver_name">Nome do recebedor</label>

@@ -3,7 +3,7 @@
 namespace App\Http\Requests\Settings;
 
 use App\Enums\PixKeyType;
-use Closure;
+use App\Rules\PixKey;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -42,18 +42,7 @@ class SettingsUpdateRequest extends FormRequest
     {
         return [
             'pix_key_type' => ['required', Rule::enum(PixKeyType::class)],
-            'pix_key' => [
-                'required',
-                'string',
-                'max:77',
-                function (string $attribute, mixed $value, Closure $fail): void {
-                    $type = $this->pixKeyType();
-
-                    if ($type !== null && is_string($value) && ! $type->isValid($value)) {
-                        $fail($type->invalidMessage());
-                    }
-                },
-            ],
+            'pix_key' => ['required', 'string', 'max:77', new PixKey($this->pixKeyType())],
             'pix_receiver_name' => ['required', 'string', 'max:25'],
             'pix_receiver_city' => ['required', 'string', 'max:15'],
             'send_slots' => ['required', 'array', 'min:1'],

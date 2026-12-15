@@ -195,8 +195,8 @@ test('a charge cannot be saved before the Pix receiver is configured', function 
     expect(Charge::count())->toBe(0);
 });
 
-test('the form lists the active contacts, the send slots and whether Pix is configured', function () {
-    Setting::factory()->create(['send_slots' => ['09:00', '15:00']]);
+test('the form lists the active contacts, the send slots, the Pix key types and what is configured', function () {
+    Setting::factory()->create(['send_slots' => ['09:00', '15:00'], 'pix_key' => null, 'pix_key_type' => null]);
     Contact::factory()->create(['name' => 'Bruno']);
     Contact::factory()->create(['name' => 'Ana']);
     Contact::factory()->trashed()->create(['name' => 'Carla']);
@@ -211,9 +211,202 @@ test('the form lists the active contacts, the send slots and whether Pix is conf
             ->where('contacts.1.name', 'Bruno')
             ->has('contacts', 2)
             ->where('sendSlots', ['09:00', '15:00'])
-            ->where('isPixConfigured', true),
+            ->where('isReceiverConfigured', true)
+            ->where('hasDefaultPixKey', false)
+            ->where('pixKeyTypes.0', ['value' => 'cpf', 'label' => 'CPF'])
+            ->has('pixKeyTypes', 5),
         );
 });
+
+test('a charge with a specific key stores it normalized and uses it with the receiver of the settings', function (string $type, string $typed, string $normalized) {
+    $this->travelTo(Carbon::parse('2027-03-10 12:00', 'UTC'));
+    Setting::factory()->create([
+        'pix_key' => 'padrao@example.com',
+        'pix_receiver_name' => 'Fulano de Tal',
+        'pix_receiver_city' => 'Sao Paulo',
+    ]);
+
+    $this->actingAs(User::factory()->create())
+        ->post(route('charges.store'), validCharge(Contact::factory()->create(), [
+            'use_specific_pix_key' => true,
+            'pix_key_type' => $type,
+            'pix_key' => $typed,
+        ]))
+        ->assertSessionHasNoErrors();
+
+    $charge = Charge::sole();
+
+    expect($charge->pix_key_type?->value)->toBe($type)
+        ->and($charge->pix_key)->toBe($normalized)
+        ->and($charge->pix_payload)->toBe(PixPayload::generate(
+            $normalized,
+            'Fulano de Tal',
+            'Sao Paulo',
+            123456,
+            $charge->txid,
+        ));
+})->with([
+    'CPF with punctuation' => ['cpf', '529.982.247-25', '52998224725'],
+    'mobile phone with area code' => ['phone', '(11) 91234-5678', '+5511912345678'],
+]);
+
+test('a specific key that is not valid for its type is refused', function () {
+    $this->travelTo(Carbon::parse('2027-03-10 12:00', 'UTC'));
+    Setting::factory()->create();
+
+    $this->actingAs(User::factory()->create())
+        ->post(route('charges.store'), validCharge(Contact::factory()->create(), [
+            'use_specific_pix_key' => true,
+            'pix_key_type' => 'cpf',
+            'pix_key' => '111.111.111-11',
+        ]))
+        ->assertSessionHasErrors(['pix_key' => 'Informe um CPF válido.']);
+
+    expect(Charge::count())->toBe(0);
+});
+
+test('the type and the specific key are required when a specific key is used', function () {
+    $this->travelTo(Carbon::parse('2027-03-10 12:00', 'UTC'));
+    Setting::factory()->create();
+
+    $this->actingAs(User::factory()->create())
+        ->post(route('charges.store'), validCharge(Contact::factory()->create(), ['use_specific_pix_key' => true]))
+        ->assertSessionHasErrors([
+            'pix_key_type' => 'O campo tipo de chave Pix é obrigatório.',
+            'pix_key' => 'O campo chave Pix é obrigatório.',
+        ]);
+
+    expect(Charge::count())->toBe(0);
+});
+
+test('key fields sent without choosing a specific key are ignored', function () {
+    $this->travelTo(Carbon::parse('2027-03-10 12:00', 'UTC'));
+    $settings = Setting::factory()->create();
+
+    $this->actingAs(User::factory()->create())
+        ->post(route('charges.store'), validCharge(Contact::factory()->create(), [
+            'use_specific_pix_key' => false,
+            'pix_key_type' => 'email',
+            'pix_key' => 'outra@example.com',
+        ]))
+        ->assertSessionHasNoErrors();
+
+    $charge = Charge::sole();
+
+    expect($charge->pix_key_type)->toBeNull()
+        ->and($charge->pix_key)->toBeNull()
+        ->and($charge->pix_payload)->toContain($settings->pix_key)
+        ->and($charge->pix_payload)->not->toContain('outra@example.com');
+});
+
+test('a charge with a specific key is saved without a default key in the settings', function () {
+    $this->travelTo(Carbon::parse('2027-03-10 12:00', 'UTC'));
+    Setting::factory()->create(['pix_key_type' => null, 'pix_key' => null]);
+
+    $this->actingAs(User::factory()->create())
+        ->post(route('charges.store'), validCharge(Contact::factory()->create(), [
+            'use_specific_pix_key' => true,
+            'pix_key_type' => 'email',
+            'pix_key' => 'outra@example.com',
+        ]))
+        ->assertSessionHasNoErrors();
+
+    expect(Charge::sole()->pix_key)->toBe('outra@example.com');
+});
+
+test('a charge with a specific key still needs the receiver name and city', function () {
+    $this->travelTo(Carbon::parse('2027-03-10 12:00', 'UTC'));
+    Setting::factory()->create(['pix_receiver_city' => null]);
+
+    $this->actingAs(User::factory()->create())
+        ->post(route('charges.store'), validCharge(Contact::factory()->create(), [
+            'use_specific_pix_key' => true,
+            'pix_key_type' => 'email',
+            'pix_key' => 'outra@example.com',
+        ]))
+        ->assertSessionHasErrors(['pix' => 'Configure o recebedor Pix nas configurações antes de salvar cobranças.']);
+
+    expect(Charge::count())->toBe(0);
+});
+
+test('editing a charge back to the default key clears the specific key and regenerates the Pix', function () {
+    $this->travelTo(Carbon::parse('2027-03-10 12:00', 'UTC'));
+    $settings = Setting::factory()->create();
+    $charge = Charge::factory()->withSpecificPixKey()->create();
+
+    $this->actingAs(User::factory()->create())
+        ->put(route('charges.update', $charge), validCharge($charge->contact, ['use_specific_pix_key' => false]))
+        ->assertSessionHasNoErrors();
+
+    $charge->refresh();
+
+    expect($charge->pix_key_type)->toBeNull()
+        ->and($charge->pix_key)->toBeNull()
+        ->and($charge->pix_payload)->toContain($settings->pix_key)
+        ->and($charge->pix_payload)->not->toContain('outra@example.com');
+});
+
+test('editing a charge to a specific key regenerates the Pix with it', function () {
+    $this->travelTo(Carbon::parse('2027-03-10 12:00', 'UTC'));
+    $settings = Setting::factory()->create();
+    $charge = Charge::factory()->create();
+
+    $this->actingAs(User::factory()->create())
+        ->put(route('charges.update', $charge), validCharge($charge->contact, [
+            'use_specific_pix_key' => true,
+            'pix_key_type' => 'email',
+            'pix_key' => 'Outra@Example.com',
+        ]))
+        ->assertSessionHasNoErrors();
+
+    $charge->refresh();
+
+    expect($charge->pix_key)->toBe('outra@example.com')
+        ->and($charge->pix_payload)->toContain('outra@example.com')
+        ->and($charge->pix_payload)->not->toContain($settings->pix_key);
+});
+
+test('changing the settings does not change the Pix code of an existing charge', function () {
+    $this->travelTo(Carbon::parse('2027-03-10 12:00', 'UTC'));
+    Setting::factory()->create();
+    $user = User::factory()->create();
+
+    $this->actingAs($user)
+        ->post(route('charges.store'), validCharge(Contact::factory()->create()))
+        ->assertSessionHasNoErrors();
+
+    $payload = Charge::sole()->pix_payload;
+
+    $this->put(route('settings.update'), [
+        'pix_key_type' => 'email',
+        'pix_key' => 'nova@example.com',
+        'pix_receiver_name' => 'Outro Nome',
+        'pix_receiver_city' => 'Curitiba',
+        'send_slots' => ['09:00'],
+    ])->assertSessionHasNoErrors();
+
+    expect(Charge::sole()->pix_payload)->toBe($payload);
+});
+
+test('the database refuses a key type without a key', function () {
+    $charge = Charge::factory()->create();
+
+    expect(fn () => Charge::query()->whereKey($charge->id)->update(['pix_key_type' => 'email']))
+        ->toThrow(QueryException::class);
+});
+
+test('the charge page shows the specific key, or none for the default key', function (string $state, ?array $pixKey) {
+    $charge = Charge::factory()->{$state}()->create();
+
+    $this->actingAs(User::factory()->create())
+        ->get(route('charges.show', $charge))
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('charge.pix_key', $pixKey),
+        );
+})->with([
+    'specific key' => ['withSpecificPixKey', ['type' => 'email', 'type_label' => 'E-mail', 'key' => 'outra@example.com']],
+    'default key' => ['pending', null],
+]);
 
 test('a pending or overdue charge is updated, keeping its txid and regenerating the Pix', function (string $state) {
     $this->travelTo(Carbon::parse('2027-03-10 12:00', 'UTC'));

@@ -6,6 +6,7 @@ import Button from 'primevue/button';
 import Column from 'primevue/column';
 import DataTable from 'primevue/datatable';
 import Select from 'primevue/select';
+import Tag from 'primevue/tag';
 import { computed, ref } from 'vue';
 import ChargeController from '@/actions/App/Http/Controllers/ChargeController';
 import ChargeStatusTag from '@/components/ChargeStatusTag.vue';
@@ -122,6 +123,12 @@ const applyFilters = (): void => {
                         >
                             {{ (data as Charge).description }}
                         </Link>
+                        <Tag
+                            v-if="(data as Charge).pix_key"
+                            value="Chave específica"
+                            severity="warn"
+                            class="charges__key-tag"
+                        />
                     </template>
                 </Column>
                 <Column header="Contato">
@@ -212,6 +219,10 @@ const applyFilters = (): void => {
 
 .charges__link {
     font-weight: 500;
+}
+
+.charges__key-tag {
+    margin-left: var(--cobriva-space-2);
 }
 
 :deep(.charges__actions-column) {
