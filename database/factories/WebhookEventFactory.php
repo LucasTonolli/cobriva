@@ -32,4 +32,15 @@ class WebhookEventFactory extends Factory
             'processed_at' => now(),
         ]);
     }
+
+    /**
+     * An event whose processing failed.
+     */
+    public function failed(): static
+    {
+        return $this->state(fn (array $attributes) => [
+            'processed_at' => null,
+            'error' => 'Database unavailable.',
+        ]);
+    }
 }

@@ -285,5 +285,10 @@
     "channel": "canal",
     "The contact has no e-mail.": "O contato não tem e-mail.",
     "The contact has no e-mail. Choose WhatsApp or add an e-mail to the contact.": "O contato não tem e-mail. Escolha WhatsApp ou cadastre um e-mail no contato.",
-    "Charge: :description": "Cobrança: :description"
+    "Charge: :description": "Cobrança: :description",
+    "Processed": "Processado",
+    "With error": "Com erro",
+    "Messages": "Mensagens",
+    "Template status": "Status de template",
+    "Template category": "Categoria de template"
 }
