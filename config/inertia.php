@@ -16,9 +16,11 @@ return [
     */
 
     'ssr' => [
-        // Disabled in the tests, which would otherwise call the Vite dev server
-        // whenever it is running (public/hot).
-        'enabled' => (bool) env('INERTIA_SSR_ENABLED', true),
+        // Disabled: the PrimeVue theme is only injected in the browser, so a
+        // server-rendered page shows up unstyled until the app loads. The app
+        // is behind the login and the public page is noindex, so SSR brings
+        // nothing here.
+        'enabled' => (bool) env('INERTIA_SSR_ENABLED', false),
         'url' => 'http://127.0.0.1:13714',
         // 'bundle' => base_path('bootstrap/ssr/ssr.mjs'),
 

@@ -268,6 +268,7 @@ Os valores enviados ao contato (variáveis do template do WhatsApp e resumo do e
 - Páginas Inertia + Vue, componentes PrimeVue com tema configurado a partir dos tokens do `docs/styleguide.md`.
 - **Sem Tailwind:** os estilos vêm do tema do PrimeVue e de CSS próprio com variáveis CSS dos tokens do styleguide.
 - **Ícones:** `@primeicons/vue`, a biblioteca oficial do PrimeVue, com ícones como componentes SVG importados individualmente.
+- **Sem SSR:** o Inertia renderiza só no navegador (`INERTIA_SSR_ENABLED=false`). O tema do PrimeVue é injetado no navegador, então uma página renderizada no servidor apareceria sem estilo até o app carregar. Como o app fica atrás do login e a página pública é `noindex`, o SSR não traz ganho.
 - **Licença do PrimeVue:** versão 5 sob a Community License gratuita. A chave de licença fica em variável de ambiente, fora do repositório, e é renovada anualmente.
 - Páginas previstas: login, cobranças (lista e formulário), contatos, templates, caixa de entrada, configurações (com o log de webhooks em `/settings/webhooks`, somente leitura) e a página pública da cobrança (fora do login).
 - O formato de valores, datas e telefones e as cores de estado serão definidos na implementação (`project.md`, seção 13).
