@@ -1,0 +1,39 @@
+{
+    "object": "whatsapp_business_account",
+    "entry": [
+        {
+            "id": "102290129340398",
+            "changes": [
+                {
+                    "value": {
+                        "messaging_product": "whatsapp",
+                        "metadata": {
+                            "display_phone_number": "551140028922",
+                            "phone_number_id": "106540352242922"
+                        },
+                        "contacts": [
+                            {
+                                "profile": {
+                                    "name": "Maria Silva"
+                                },
+                                "wa_id": "551191234567"
+                            }
+                        ],
+                        "messages": [
+                            {
+                                "from": "551191234567",
+                                "id": "wamid.HBgMNTUxMTkxMjM0NTY3FQIAEhggNEZCMTI3QjQ1RDlBMjg4QzgyRkQ4NzJBMTdDNzVBRjUA",
+                                "timestamp": "1773576100",
+                                "text": {
+                                    "body": "Oi! Já paguei pelo Pix."
+                                },
+                                "type": "text"
+                            }
+                        ]
+                    },
+                    "field": "messages"
+                }
+            ]
+        }
+    ]
+}

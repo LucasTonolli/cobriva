@@ -227,7 +227,7 @@ E1, E2, E3 e E5 podem andar em paralelo depois da E0. **V1** é uma tarefa manua
 
 1. Criar o app na Meta, a WABA e testar envio e webhook com o número de teste gratuito, se disponível.
 2. Comprar e registrar o número dedicado.
-3. Guardar _payloads_ reais de webhook para usar como _fixtures_ nas entregas E8 e E9.
+3. Guardar _payloads_ reais de webhook para usar como _fixtures_ nas entregas E8 e E9. As _fixtures_ da E8 (`tests/Fixtures/whatsapp/`) foram montadas a partir dos exemplos da documentação da Meta e devem ser trocadas pelas reais antes da E10.
 
 ### V2 — Configuração de e-mail (você)
 

@@ -1,0 +1,25 @@
+{
+    "object": "whatsapp_business_account",
+    "entry": [
+        {
+            "id": "102290129340398",
+            "changes": [
+                {
+                    "value": {
+                        "event": "PAUSED",
+                        "message_template_id": 1689556908129832,
+                        "message_template_name": "cobranca_v1",
+                        "message_template_language": "pt_BR",
+                        "reason": null,
+                        "other_info": {
+                            "title": "FIRST_PAUSE",
+                            "description": "Your WhatsApp message template has been paused for 3 hours until 2026-03-15 at 15:00 UTC because it continued to have issues."
+                        }
+                    },
+                    "field": "message_template_status_update"
+                }
+            ],
+            "time": 1773576000
+        }
+    ]
+}

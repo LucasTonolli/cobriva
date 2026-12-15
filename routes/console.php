@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\WebhookEvent;
 use Illuminate\Support\Facades\Schedule;
 
 // Hourly within business hours in the display timezone (D8). The restriction is in
@@ -9,3 +10,8 @@ Schedule::command('charges:send-due')
     ->timezone((string) config('app.display_timezone'))
     ->withoutOverlapping()
     ->runInBackground();
+
+// Prune the raw webhook log daily (D6), at the first run of the day to keep the environment asleep at night.
+Schedule::command('model:prune', ['--model' => [WebhookEvent::class]])
+    ->dailyAt('09:00')
+    ->timezone((string) config('app.display_timezone'));

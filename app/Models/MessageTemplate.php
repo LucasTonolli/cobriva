@@ -192,6 +192,16 @@ class MessageTemplate extends Model
     }
 
     /**
+     * Store the category Meta moved the template to, shown as an alert when it
+     * is no longer utility (RN14).
+     */
+    public function applyMetaCategory(string $category): void
+    {
+        $this->meta_category = $category;
+        $this->save();
+    }
+
+    /**
      * Make this template the active one, deactivating the previous one in the same transaction (RN12).
      */
     public function activate(): void
