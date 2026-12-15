@@ -2,10 +2,12 @@
 
 namespace App\Models;
 
+use App\Enums\ChargeDispatchStatus;
 use App\Enums\ChargeFinancialStatus;
 use App\Enums\ChargeSendStatus;
 use App\Enums\ChargeStatus;
 use App\Enums\PixKeyType;
+use App\Support\Money;
 use App\Support\PixPayload;
 use Database\Factories\ChargeFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -14,6 +16,8 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Str;
 
@@ -39,6 +43,7 @@ use Illuminate\Support\Str;
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  * @property-read Contact $contact
+ * @property-read ChargeDispatch|null $latestDispatch
  */
 #[Fillable(['contact_id', 'amount_cents', 'description', 'due_date', 'send_date', 'send_slot', 'pix_key_type', 'pix_key'])]
 class Charge extends Model
@@ -105,6 +110,26 @@ class Charge extends Model
     }
 
     /**
+     * The send attempts of the charge.
+     *
+     * @return HasMany<ChargeDispatch, $this>
+     */
+    public function dispatches(): HasMany
+    {
+        return $this->hasMany(ChargeDispatch::class);
+    }
+
+    /**
+     * The most recent send attempt, which gives the send status.
+     *
+     * @return HasOne<ChargeDispatch, $this>
+     */
+    public function latestDispatch(): HasOne
+    {
+        return $this->hasOne(ChargeDispatch::class)->latestOfMany();
+    }
+
+    /**
      * Get the financial status shown to the user, with "overdue" derived (RN03).
      */
     public function status(): ChargeStatus
@@ -119,10 +144,16 @@ class Charge extends Model
     }
 
     /**
-     * Get the send status. A charge paid or canceled before any send attempt has none.
+     * Get the send status: the status of the latest attempt, or scheduled for a
+     * pending charge without attempts. A charge paid or canceled before any send
+     * attempt has none.
      */
     public function sendStatus(): ?ChargeSendStatus
     {
+        if ($this->latestDispatch !== null) {
+            return ChargeSendStatus::fromDispatch($this->latestDispatch->status);
+        }
+
         return $this->isPending() ? ChargeSendStatus::Scheduled : null;
     }
 
@@ -135,11 +166,61 @@ class Charge extends Model
     }
 
     /**
-     * Determine whether the charge can still be edited (RN06).
+     * Determine whether the charge can still be edited: pending and not yet sent (RN06).
      */
     public function isEditable(): bool
     {
-        return $this->isPending();
+        return $this->isPending() && $this->latestDispatch === null;
+    }
+
+    /**
+     * Determine whether the charge can be sent again: pending, with the latest attempt failed (RN08).
+     */
+    public function canBeResent(): bool
+    {
+        return $this->isPending() && $this->latestDispatch?->isFailed() === true;
+    }
+
+    /**
+     * Get the values of the template variables, formatted for the contact.
+     *
+     * @return array{nome: string, descricao: string, valor: string, vencimento: string}
+     */
+    public function messageVariables(): array
+    {
+        return [
+            'nome' => $this->contact->name,
+            'descricao' => $this->description,
+            'valor' => Money::format($this->amount_cents),
+            'vencimento' => $this->due_date->format('d/m/Y'),
+        ];
+    }
+
+    /**
+     * Record an attempt accepted by Meta.
+     */
+    public function recordSent(MessageTemplate $template, string $wamid): ChargeDispatch
+    {
+        return $this->recordDispatch([
+            'message_template_id' => $template->id,
+            'status' => ChargeDispatchStatus::Sent,
+            'wamid' => $wamid,
+            'sent_at' => now(),
+        ]);
+    }
+
+    /**
+     * Record a failed attempt, so it can be sent again (RN08).
+     */
+    public function recordFailure(?MessageTemplate $template, string $errorCode, string $errorMessage): ChargeDispatch
+    {
+        return $this->recordDispatch([
+            'message_template_id' => $template?->id,
+            'status' => ChargeDispatchStatus::Failed,
+            'error_code' => $errorCode,
+            'error_message' => $errorMessage,
+            'failed_at' => now(),
+        ]);
     }
 
     /**
@@ -245,9 +326,42 @@ class Charge extends Model
     #[Scope]
     protected function ofSendStatus(Builder $query, ChargeSendStatus $status): void
     {
-        match ($status) {
-            ChargeSendStatus::Scheduled => $query->where('financial_status', ChargeFinancialStatus::Pending),
-        };
+        $dispatchStatus = $status->toDispatch();
+
+        if ($dispatchStatus === null) {
+            $query->where('financial_status', ChargeFinancialStatus::Pending)->whereDoesntHave('dispatches');
+
+            return;
+        }
+
+        $query->whereHas('latestDispatch', fn (Builder $dispatch) => $dispatch->where('status', $dispatchStatus));
+    }
+
+    /**
+     * Filter the charges to send now: pending, never sent, and scheduled for
+     * now or earlier, the late ones included (RN15, D8).
+     *
+     * @param  Builder<self>  $query
+     */
+    #[Scope]
+    protected function dueForSending(Builder $query): void
+    {
+        $query->where('financial_status', ChargeFinancialStatus::Pending)
+            ->whereDoesntHave('dispatches')
+            ->where('scheduled_for', '<=', now());
+    }
+
+    /**
+     * Create a send attempt and make it the latest one.
+     *
+     * @param  array<string, mixed>  $attributes
+     */
+    private function recordDispatch(array $attributes): ChargeDispatch
+    {
+        $dispatch = $this->dispatches()->create($attributes);
+        $this->setRelation('latestDispatch', $dispatch);
+
+        return $dispatch;
     }
 
     /**

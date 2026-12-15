@@ -4,6 +4,7 @@ namespace App\Support\WhatsApp;
 
 use Closure;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Str;
 use PHPUnit\Framework\Assert;
 
 /**
@@ -46,7 +47,8 @@ final class FakeWhatsAppGateway implements WhatsAppGateway
             'to_last_digits' => substr($message->to, -4),
         ]);
 
-        return new SentMessage('wamid.fake.'.count($this->sentMessages));
+        // Unique across processes, like Meta's ids: the wamid column is unique.
+        return new SentMessage('wamid.fake.'.Str::uuid());
     }
 
     public function submitTemplate(TemplateDefinition $template): TemplateStatus

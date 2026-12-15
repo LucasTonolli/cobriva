@@ -6,6 +6,7 @@ use App\Enums\ChargeSendStatus;
 use App\Enums\ChargeStatus;
 use App\Enums\PixKeyType;
 use App\Http\Requests\Charges\ChargeRequest;
+use App\Jobs\SendCharge;
 use App\Models\Charge;
 use App\Models\Contact;
 use App\Models\Setting;
@@ -25,7 +26,7 @@ class ChargeController extends Controller
         $sendStatus = ChargeSendStatus::tryFrom($request->string('send_status')->value());
 
         $charges = Charge::query()
-            ->with('contact')
+            ->with(['contact', 'latestDispatch'])
             ->when($status, fn ($query, ChargeStatus $status) => $query->ofStatus($status))
             ->when($sendStatus, fn ($query, ChargeSendStatus $sendStatus) => $query->ofSendStatus($sendStatus))
             ->orderByDesc('scheduled_for')
@@ -75,13 +76,14 @@ class ChargeController extends Controller
      */
     public function show(Charge $charge): Response
     {
-        $charge->load('contact');
+        $charge->load(['contact', 'latestDispatch']);
 
         return Inertia::render('charges/Show', [
             'charge' => [
                 ...$this->present($charge),
                 'pix_payload' => $charge->pix_payload,
                 'txid' => $charge->txid,
+                'send_error' => $charge->latestDispatch?->isFailed() ? $charge->latestDispatch->error_message : null,
             ],
         ]);
     }
@@ -95,7 +97,7 @@ class ChargeController extends Controller
             return $this->refuse($charge, __('This charge can no longer be edited.'));
         }
 
-        $charge->load('contact');
+        $charge->load(['contact', 'latestDispatch']);
 
         return Inertia::render('charges/Form', [
             'charge' => $this->present($charge),
@@ -150,6 +152,22 @@ class ChargeController extends Controller
         $charge->cancel();
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Charge canceled.')]);
+
+        return back();
+    }
+
+    /**
+     * Send again a pending charge whose latest attempt failed (RN08), as a new attempt.
+     */
+    public function resend(Charge $charge): RedirectResponse
+    {
+        if (! $charge->canBeResent()) {
+            return $this->refuse($charge, __('Only pending charges whose send failed can be sent again.'));
+        }
+
+        SendCharge::dispatch($charge, $charge->latestDispatch?->id);
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('Resend requested.')]);
 
         return back();
     }
@@ -226,6 +244,7 @@ class ChargeController extends Controller
             'can_edit' => $charge->isEditable(),
             'can_pay' => $charge->isPending(),
             'can_cancel' => $charge->isPending(),
+            'can_resend' => $charge->canBeResent(),
         ];
     }
 }

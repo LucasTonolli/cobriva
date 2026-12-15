@@ -1,8 +1,11 @@
 <?php
 
+use App\Enums\ChargeDispatchStatus;
 use App\Enums\ChargeFinancialStatus;
 use App\Models\Charge;
+use App\Models\ChargeDispatch;
 use App\Models\Contact;
+use App\Models\MessageTemplate;
 use App\Models\Setting;
 use App\Models\User;
 use App\Support\PixPayload;
@@ -46,6 +49,7 @@ test('guests cannot see or change charges', function (string $method, string $ro
     'update' => ['put', 'charges.update'],
     'pay' => ['patch', 'charges.pay'],
     'cancel' => ['patch', 'charges.cancel'],
+    'resend' => ['post', 'charges.resend'],
 ]);
 
 test('a charge is created pending, with the schedule in UTC and the Pix payload', function () {
@@ -550,6 +554,90 @@ test('the send status is scheduled only while the charge is pending', function (
     'canceled' => ['canceled', null],
 ]);
 
+test('the send status comes from the latest attempt', function (string $state, array $sendStatus, ?string $sendError) {
+    $charge = Charge::factory()->create();
+    ChargeDispatch::factory()->for($charge)->failed()->create(['error_message' => 'First failure.']);
+    ChargeDispatch::factory()->for($charge)->{$state}()->create(['error_message' => $state === 'failed' ? 'Second failure.' : null]);
+
+    $this->actingAs(User::factory()->create())
+        ->get(route('charges.show', $charge))
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('charge.send_status', $sendStatus)
+            ->where('charge.send_error', $sendError),
+        );
+})->with([
+    'sent' => ['sent', ['value' => 'enviada', 'label' => 'Enviada'], null],
+    'failed' => ['failed', ['value' => 'falhou', 'label' => 'Falhou'], 'Second failure.'],
+]);
+
+test('a paid charge keeps the status of its last attempt', function () {
+    $charge = Charge::factory()->paid()->create();
+    ChargeDispatch::factory()->for($charge)->create();
+
+    $this->actingAs(User::factory()->create())
+        ->get(route('charges.show', $charge))
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('charge.send_status.value', 'enviada'),
+        );
+});
+
+test('a charge cannot be edited after a send attempt', function (string $state) {
+    $this->travelTo(Carbon::parse('2027-03-10 12:00', 'UTC'));
+    Setting::factory()->create();
+    $charge = Charge::factory()->create(['description' => 'Original']);
+    ChargeDispatch::factory()->for($charge)->{$state}()->create();
+    $user = User::factory()->create();
+
+    $this->actingAs($user)
+        ->get(route('charges.edit', $charge))
+        ->assertRedirect(route('charges.show', $charge));
+
+    $this->actingAs($user)
+        ->put(route('charges.update', $charge), validCharge($charge->contact, ['description' => 'Changed']))
+        ->assertRedirect(route('charges.show', $charge))
+        ->assertInertiaFlash('toast.message', 'Esta cobrança não pode mais ser editada.');
+
+    expect($charge->fresh()?->description)->toBe('Original');
+})->with(['sent', 'failed']);
+
+test('a pending charge whose send failed is sent again as a new attempt', function () {
+    MessageTemplate::factory()->active()->create();
+    $charge = Charge::factory()->create();
+    ChargeDispatch::factory()->for($charge)->failed()->create();
+
+    $this->actingAs(User::factory()->create())
+        ->from(route('charges.show', $charge))
+        ->post(route('charges.resend', $charge))
+        ->assertRedirect(route('charges.show', $charge))
+        ->assertInertiaFlash('toast.message', 'Reenvio solicitado.');
+
+    expect($charge->dispatches()->count())->toBe(2)
+        ->and($charge->latestDispatch()->first()?->status)->toBe(ChargeDispatchStatus::Sent);
+});
+
+test('the resend is refused unless the charge is pending and its last send failed', function (string $chargeState, ?string $dispatchState) {
+    MessageTemplate::factory()->active()->create();
+    $charge = Charge::factory()->{$chargeState}()->create();
+
+    if ($dispatchState !== null) {
+        ChargeDispatch::factory()->for($charge)->{$dispatchState}()->create();
+    }
+
+    $attempts = $charge->dispatches()->count();
+
+    $this->actingAs(User::factory()->create())
+        ->post(route('charges.resend', $charge))
+        ->assertRedirect(route('charges.show', $charge))
+        ->assertInertiaFlash('toast.message', 'Só cobranças pendentes com envio falho podem ser reenviadas.');
+
+    expect($charge->dispatches()->count())->toBe($attempts);
+})->with([
+    'scheduled' => ['pending', null],
+    'sent' => ['pending', 'sent'],
+    'paid after a failure' => ['paid', 'failed'],
+    'canceled after a failure' => ['canceled', 'failed'],
+]);
+
 test('the charge page shows the Pix code without the contact phone or e-mail', function () {
     $contact = Contact::factory()->create(['phone' => '+5511912345678', 'email' => 'maria@example.com']);
     $charge = Charge::factory()->for($contact)->create();
@@ -599,6 +687,26 @@ test('the list is filtered by financial status', function (string $status, strin
     'overdue' => ['vencida', 'vencida'],
     'paid' => ['paga', 'paga'],
     'canceled' => ['cancelada', 'cancelada'],
+]);
+
+test('the list is filtered by the send status of the latest attempt', function (string $sendStatus, string $description) {
+    Charge::factory()->create(['description' => 'agendada']);
+    $sent = Charge::factory()->create(['description' => 'enviada']);
+    ChargeDispatch::factory()->for($sent)->failed()->create();
+    ChargeDispatch::factory()->for($sent)->create();
+    $failed = Charge::factory()->create(['description' => 'falhou']);
+    ChargeDispatch::factory()->for($failed)->failed()->create();
+
+    $this->actingAs(User::factory()->create())
+        ->get(route('charges.index', ['send_status' => $sendStatus]))
+        ->assertInertia(fn (Assert $page) => $page
+            ->has('charges', 1)
+            ->where('charges.0.description', $description),
+        );
+})->with([
+    'scheduled' => ['agendada', 'agendada'],
+    'sent' => ['enviada', 'enviada'],
+    'failed' => ['falhou', 'falhou'],
 ]);
 
 test('the list is filtered by send status', function () {

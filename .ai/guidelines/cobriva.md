@@ -70,4 +70,5 @@ O site local é servido pelo Herd em `http://cobriva.test`. No Windows, use o PH
     - `php artisan user:create` cria o usuário (recusa se já existir um);
     - `php artisan user:reset-password` redefine a senha;
     - `php artisan user:disable-two-factor` desativa o 2FA (recuperação de acesso).
-- **Agendador:** `php artisan schedule:work` localmente. O `scheduler:heartbeat` roda de hora em hora e registra a execução no log.
+- **Agendador:** `php artisan schedule:work` localmente. O `charges:send-due` roda de hora em hora, das 09h às 18h no fuso de SP (cron `0 9-18 * * *`), enfileira as cobranças vencidas e registra a execução no log.
+- **Fila:** `php artisan queue:work` processa os envios (o `composer run dev` já o inicia). Em produção, o worker é um processo de fundo no cluster do app e só roda com o ambiente acordado (D10).
