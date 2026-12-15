@@ -1,6 +1,6 @@
 # Cobriva — Arquitetura
 
-> Versão 1.5 · 15/12/2026 · Status: **aprovada**
+> Versão 1.6 · 15/12/2026 · Status: **aprovada**
 > Baseado em `docs/project.md` v1.10. Os pontos marcados com **[D#]** estão detalhados na seção 10, com prós e contras.
 
 ## 1. Visão geral
@@ -165,6 +165,13 @@ Cada tentativa de envio gera um registro. O reenvio (RN08) cria uma nova tentati
 | `received_at` | timestamp       |                                                        |
 | `seen_at`     | timestamp, nulo | Visualizada no Cobriva (base do contador de não lidas) |
 
+**Associação ao contato** (decidida na E9, em 15/12/2026):
+
+- Na chegada, a mensagem é associada ao contato **ativo** com o mesmo número, nas duas formas do nono dígito. Sem contato ativo, fica como "não cadastrado" (`contact_id` nulo), e `from_phone` guarda a forma canônica, com o 9 nos celulares brasileiros.
+- Ao criar um contato, restaurá-lo ou alterar o telefone dele, as mensagens "não cadastradas" daquele número passam a ser dele. Mensagens já associadas a outro contato não mudam.
+- Mensagens de um contato excluído continuam associadas a ele, e a conversa aparece com o nome e a indicação "excluído". Mensagens novas do mesmo número vão para o contato ativo com o número ou ficam como "não cadastrado".
+- Abrir uma conversa na caixa de entrada marca as mensagens dela como vistas (`seen_at`).
+
 ### `webhook_events`
 
 Registro bruto de todo webhook recebido, para auditoria e depuração **[D6]**.
@@ -229,7 +236,7 @@ Endpoint único `/webhooks/whatsapp`:
 | Evento                                                     | Efeito                                                                                                                                            |
 | ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Status de mensagem (`sent`, `delivered`, `read`, `failed`) | Atualiza a tentativa pelo `wamid`. **Nunca regride** o status (um `delivered` atrasado não sobrescreve `read`), mas `failed` sempre é registrado. |
-| Mensagem recebida                                          | Cria `inbound_messages` (idempotente pelo `wamid`) e associa ao contato pelo telefone.                                                            |
+| Mensagem recebida                                          | Cria `inbound_messages` (idempotente pelo `wamid`) e associa ao contato ativo pelo telefone (§3). Mídia: só o tipo e a legenda.                    |
 | Status de template                                         | Atualiza o status do template (aprovado, rejeitado com motivo, pausado).                                                                          |
 | Mudança de categoria de template                           | Atualiza `meta_category` e exibe alerta se deixar de ser utilidade.                                                                               |
 
