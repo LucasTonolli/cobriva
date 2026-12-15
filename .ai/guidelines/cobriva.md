@@ -8,7 +8,7 @@ O Cobriva é uma aplicação pessoal, de usuário único, que envia cobranças e
 
 ## Documentos de referência (ordem de precedência)
 
-1. `docs/project.md`: escopo, regras de negócio (RN01–RN19) e critérios de aceite.
+1. `docs/project.md`: escopo, regras de negócio (RN01–RN21) e critérios de aceite.
 2. `docs/architecture.md`: módulos, modelo de dados, fluxos e decisões D1–D11.
 3. `docs/implementation-plan.md`: entregas e critérios de pronto.
 4. `docs/styleguide.md`: fundamentos visuais (cores, tipografia, espaçamento).

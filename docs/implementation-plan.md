@@ -1,7 +1,7 @@
 # Cobriva — Plano de Implementação
 
 > Versão 1.1 · 14/12/2026 · Status: **aprovado**
-> Baseado em `docs/project.md` v1.7 e `docs/architecture.md` v1.3.
+> Baseado em `docs/project.md` v1.9 e `docs/architecture.md` v1.4.
 
 ## 1. Princípios
 
@@ -65,7 +65,7 @@ E1, E2, E3 e E5 podem andar em paralelo depois da E0. **V1** é uma tarefa manua
 - Tradução pt-BR com `lucascudo/laravel-pt-br-localization` (dev) e `APP_LOCALE=pt_BR`.
 - Gerenciador de pacotes: npm. Remover `pnpm-workspace.yaml`.
 - CI (`.github/workflows/tests.yml`) rodando os testes contra Postgres.
-- Deploy no Laravel Cloud com Neon, hibernação desligada e agendador e worker de fila habilitados (driver `database`).
+- Deploy no Laravel Cloud com Neon, **scale to zero** ativo (tempo de suspensão menor que 1 hora), agendador e worker de fila habilitados.
 - **Laravel Boost** (já presente no projeto):
     - diretrizes do Cobriva em `.ai/guidelines/cobriva.md` (já redigidas no projeto, com a seção de comandos a completar nesta entrega);
     - nunca editar dentro do bloco `<laravel-boost-guidelines>` dos arquivos gerados (`AGENTS.md`, `CLAUDE.md`);
@@ -79,7 +79,7 @@ E1, E2, E3 e E5 podem andar em paralelo depois da E0. **V1** é uma tarefa manua
 - o CI passa contra Postgres;
 - mensagens de autenticação e validação aparecem em pt-BR;
 - os testes de autenticação passam;
-- uma tarefa agendada de teste registra execução em produção;
+- uma tarefa agendada de teste registra execução em produção com o ambiente em scale to zero, e o ambiente volta a dormir entre as execuções;
 - não resta nenhuma referência ao shadcn-vue nem ao Tailwind no projeto (dependências, arquivos, classes ou imports), e o PrimeVue é a única biblioteca de componentes;
 - troca de senha e autenticação em dois fatores funcionam e têm testes;
 - `@primeicons/vue` é a única biblioteca de ícones, e o MCP do PrimeVue responde nos agentes configurados;
@@ -120,10 +120,11 @@ E1, E2, E3 e E5 podem andar em paralelo depois da E0. **V1** é uma tarefa manua
     - valor em centavos;
     - `scheduled_for` calculado;
     - `txid` e `pix_payload` gerados ao salvar.
-- Regras: RN01, RN03, RN05, RN06, RN07, RN09 e RN10. "Vencida" é um estado derivado.
+- Regras: RN01, RN03, RN05, RN06, RN07, RN09, RN10, RN20 e RN21. "Vencida" é um estado derivado.
 - Ações: marcar como paga e cancelar.
 - Lista com filtro pelos estados financeiro e de envio. O estado de envio é derivado e, nesta entrega, sempre "agendada".
 - Exibição do código Pix com botão de copiar.
+- Chave Pix padrão ou específica por cobrança (tipo e chave), reaproveitando a validação da E1, com indicação visual quando a chave específica estiver em uso.
 
 **Pronto quando:** todas as regras listadas têm testes e o fluxo criar → editar → pagar/cancelar funciona na interface.
 
@@ -167,6 +168,7 @@ E1, E2, E3 e E5 podem andar em paralelo depois da E0. **V1** é uma tarefa manua
 - Novas tentativas automáticas só para erros transitórios (D9).
 - Reenvio manual após falha (RN08). Envios atrasados (RN15).
 - O estado de envio passa a ser derivado das tentativas.
+- **Decisão a tomar no início da entrega:** driver da fila em produção (D10) e horário do heartbeat, considerando o scale to zero do Laravel Cloud.
 
 **Pronto quando:** há testes para:
 

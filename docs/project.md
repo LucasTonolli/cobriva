@@ -1,6 +1,6 @@
 # Cobriva — Definição do Projeto
 
-> Versão 1.7 · 14/12/2026 · Status: **aprovada**
+> Versão 1.9 · 15/12/2026 · Status: **aprovada**
 > Documento derivado de `docs/idea.md`, que permanece como registro da concepção original.
 
 ## 1. Visão geral
@@ -50,6 +50,7 @@ Cobrar alguém manualmente exige lembrar a data, redigir a mensagem, gerar o có
 - Campos: **contato** (um único), **canal** (WhatsApp ou e-mail), **valor**, **descrição**, **vencimento**, **data de envio** e **horário de envio**.
 - O horário de envio é escolhido entre os horários fixos da configuração. Não existe hora livre. O formulário pode sugerir a data de vencimento como data de envio, sempre editável.
 - Cada cobrança gera um **Pix Copia e Cola estático** com o valor, a partir dos dados do recebedor, e um **link público** com token próprio (seção 5.9).
+- **Chave Pix da cobrança:** a chave padrão das configurações ou uma **chave específica** (tipo e chave), sempre do próprio usuário, usada só naquela cobrança (RN20).
 - Ações:
     - editar ou cancelar antes do envio;
     - reenviar após falha;
@@ -161,6 +162,10 @@ No canal e-mail, apenas Agendada, Enviada e Falhou se aplicam (RN17).
 
 **RN19 — Token público.** Cada cobrança tem um token aleatório, longo e impossível de adivinhar, gerado na criação e nunca alterado. A página pública não é indexada por buscadores e tem limite de acessos por minuto.
 
+**RN20 — Chave específica.** A chave específica passa pela mesma validação e normalização por tipo da chave padrão. O nome e a cidade do recebedor vêm sempre das configurações, porque a chave específica é sempre do próprio usuário. A tela da cobrança indica claramente quando uma chave específica está em uso.
+
+**RN21 — Payload fixo.** O código Pix é gerado ao salvar a cobrança e não muda depois. Alterar a chave padrão ou os dados do recebedor nas configurações não afeta cobranças existentes. Só a edição da própria cobrança, permitida enquanto o envio estiver agendado (RN06), gera um novo código.
+
 ## 7. Fora do escopo do MVP (evoluções possíveis)
 
 São possibilidades, não compromissos:
@@ -174,6 +179,7 @@ São possibilidades, não compromissos:
 - Escolha de template por cobrança.
 - Templates com cabeçalho, mídia, botões adicionais ou outras categorias e idiomas.
 - Registro de visualização da página pública.
+- Lista de chaves Pix salvas para escolher na cobrança, incluindo chaves de outros titulares.
 - Envio em hora livre (fora dos horários fixos).
 - Dashboard financeiro e indicadores.
 - Outros canais além de WhatsApp e e-mail.
@@ -200,7 +206,7 @@ São possibilidades, não compromissos:
 
 - Conta Meta Business com WhatsApp Business Account (WABA) e número dedicado.
 - Template criado no Cobriva e aprovado pela Meta na categoria **utilidade**.
-- Laravel Cloud com agendador nativo e **hibernação desligada**, já que com ela ligada o agendador e os workers não executam.
+- Laravel Cloud com agendador nativo e **scale to zero**: o ambiente dorme quando ocioso e acorda sozinho para as tarefas agendadas, para a fila e para requisições HTTP (webhooks e página pública). O tempo de suspensão precisa ser menor que o intervalo entre execuções do agendador.
 - Endpoint HTTPS público para receber webhooks (status de mensagens, status de templates e mensagens recebidas).
 - Banco Postgres gerenciado (Neon).
 - Provedor de envio de e-mail transacional e domínio com SPF e DKIM configurados.
@@ -209,20 +215,22 @@ São possibilidades, não compromissos:
 
 ## 11. Riscos
 
-| Risco                                                    | Impacto                                       | Mitigação                                                                                               |
-| -------------------------------------------------------- | --------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
-| Template reclassificado como marketing                   | Custo por mensagem cerca de 9 vezes maior     | Texto neutro e transacional, sem tom promocional                                                        |
-| Rejeição, pausa ou reclassificação do template pela Meta | Envios bloqueados ou mais caros               | Status do template visível no Cobriva; nova versão submetida; reenvio manual                            |
-| Custo contínuo do ambiente sempre ativo                  | Gasto mensal fixo, mesmo com poucas cobranças | Conferir o plano; alternativa: hibernação com gatilho externo protegido por token nos horários de envio |
-| Mudanças de preço ou de regras da Meta                   | Custo ou comportamento inesperado             | Volume baixo; revisar as regras antes da implantação                                                    |
-| Indisponibilidade do servidor ou do agendador            | Cobrança não enviada no horário               | Envios atrasados processados na execução seguinte (RN15); estado visível                                |
-| Pix estático sem identificação automática                | Conciliação apenas manual                     | Aceito por premissa; a descrição ajuda a identificar o pagamento                                        |
-| E-mail de cobrança classificado como spam                | Contato não vê a cobrança                     | Domínio autenticado (SPF/DKIM), provedor transacional e texto neutro                                    |
-| Link de pagamento visto como golpe                       | Contato não abre a cobrança                   | Aviso prévio ao contato; domínio próprio; mensagem com os dados da cobrança no corpo                    |
-| Exposição de dados pela página pública                   | Terceiros com o link veem valor e descrição   | Token impossível de adivinhar, sem dados de contato, `noindex` e limite de acessos                      |
-| Mudança de domínio                                       | Links e template param de funcionar           | Domínio estável; trocar o domínio exige nova versão do template                                         |
-| Licença do PrimeVue expirada                             | Aviso de licença na interface                 | Renovação anual da Community License registrada como tarefa recorrente                                  |
-| Dados pessoais de terceiros                              | Exposição de nome e telefone                  | Acesso autenticado; ponto crítico (LGPD) se houver evolução para SaaS                                   |
+| Risco                                                    | Impacto                                                           | Mitigação                                                                                                                |
+| -------------------------------------------------------- | ----------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| Template reclassificado como marketing                   | Custo por mensagem cerca de 9 vezes maior                         | Texto neutro e transacional, sem tom promocional                                                                         |
+| Rejeição, pausa ou reclassificação do template pela Meta | Envios bloqueados ou mais caros                                   | Status do template visível no Cobriva; nova versão submetida; reenvio manual                                             |
+| Ambiente que não dorme (tarefas frequentes demais)       | Custo maior que o esperado                                        | Tarefas agendadas só no horário comercial; tempo de suspensão menor que o intervalo entre elas                           |
+| Latência ao acordar o ambiente                           | Primeira requisição (página pública, webhook) um pouco mais lenta | Aceitável para o uso; a Meta reenvia webhooks que falharem                                                               |
+| Mudanças de preço ou de regras da Meta                   | Custo ou comportamento inesperado                                 | Volume baixo; revisar as regras antes da implantação                                                                     |
+| Indisponibilidade do servidor ou do agendador            | Cobrança não enviada no horário                                   | Envios atrasados processados na execução seguinte (RN15); estado visível                                                 |
+| Pix estático sem identificação automática                | Conciliação apenas manual                                         | Aceito por premissa; a descrição ajuda a identificar o pagamento                                                         |
+| Chave específica digitada errado                         | Pagamento vai para outra pessoa                                   | Validação por tipo; indicação clara da chave específica; conferência do titular pelo QR da página pública antes do envio |
+| E-mail de cobrança classificado como spam                | Contato não vê a cobrança                                         | Domínio autenticado (SPF/DKIM), provedor transacional e texto neutro                                                     |
+| Link de pagamento visto como golpe                       | Contato não abre a cobrança                                       | Aviso prévio ao contato; domínio próprio; mensagem com os dados da cobrança no corpo                                     |
+| Exposição de dados pela página pública                   | Terceiros com o link veem valor e descrição                       | Token impossível de adivinhar, sem dados de contato, `noindex` e limite de acessos                                       |
+| Mudança de domínio                                       | Links e template param de funcionar                               | Domínio estável; trocar o domínio exige nova versão do template                                                          |
+| Licença do PrimeVue expirada                             | Aviso de licença na interface                                     | Renovação anual da Community License registrada como tarefa recorrente                                                   |
+| Dados pessoais de terceiros                              | Exposição de nome e telefone                                      | Acesso autenticado; ponto crítico (LGPD) se houver evolução para SaaS                                                    |
 
 ## 12. Critérios de aceite do MVP
 
@@ -246,13 +254,14 @@ São possibilidades, não compromissos:
 | QR code           | Gerado no servidor como SVG (biblioteca PHP)                                                                 |
 | Hospedagem        | Laravel Cloud                                                                                                |
 | Banco de dados    | Postgres: Neon em produção e Postgres local em desenvolvimento                                               |
-| Agendamento       | Agendador nativo do Laravel Cloud, com hibernação desligada                                                  |
+| Agendamento       | Agendador nativo do Laravel Cloud, com scale to zero (o ambiente acorda para as tarefas)                     |
 
 - **Diretrizes de interface** (cores de estado, componentes, tom e formatos): definidas durante a implementação, não em documento prévio.
 
 ### Decisões em aberto
 
 - Validação prática da Cloud API (número, template de utilidade, envio e webhook).
+- Driver da fila em produção e horário do heartbeat, considerando o scale to zero: decidir na E7.
 
 A arquitetura e o modelo de dados estão aprovados em `docs/architecture.md`.
 

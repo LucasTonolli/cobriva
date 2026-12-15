@@ -1,11 +1,11 @@
 # Cobriva — Arquitetura
 
-> Versão 1.3 · 14/12/2026 · Status: **aprovada**
-> Baseado em `docs/project.md` v1.5. Os pontos marcados com **[D#]** estão detalhados na seção 10, com prós e contras.
+> Versão 1.4 · 15/12/2026 · Status: **aprovada**
+> Baseado em `docs/project.md` v1.9. Os pontos marcados com **[D#]** estão detalhados na seção 10, com prós e contras.
 
 ## 1. Visão geral
 
-O sistema é um **monolito Laravel** com frontend em **Inertia.js + Vue + PrimeVue**, banco **Postgres** e hospedagem no **Laravel Cloud**. A integração externa é uma só: a **WhatsApp Cloud API** (Meta). O Pix é gerado localmente, sem integração.
+O sistema é um **monolito Laravel** com frontend em **Inertia.js + Vue + PrimeVue**, banco **Postgres** e hospedagem no **Laravel Cloud**. As integrações externas são a **WhatsApp Cloud API** (Meta) e um **provedor de e-mail transacional**. O Pix e o QR code são gerados localmente, sem integração, e cada cobrança tem uma **página pública** acessada pelo contato.
 
 ```mermaid
 flowchart LR
@@ -18,6 +18,9 @@ flowchart LR
     META -->|webhooks| WH[Endpoint de webhook]
     WH --> Q
     APP -->|submissão de template| META
+    JOB -->|e-mail| MAIL[Provedor de e-mail]
+    CT[Contato] -->|botão Acessar cobrança| PUB[Página pública /c/token]
+    PUB --> APP
 ```
 
 ## 2. Módulos
@@ -55,12 +58,13 @@ Registro único **[D2]**.
 
 | Campo               | Tipo   | Observação                                                          |
 | ------------------- | ------ | ------------------------------------------------------------------- |
-| `pix_key`           | string | Chave Pix do recebedor                                              |
+| `pix_key_type`      | enum   | `cpf`, `cnpj`, `email`, `phone` ou `random`                         |
+| `pix_key`           | string | Chave Pix do recebedor, até 77 caracteres, normalizada pelo tipo    |
 | `pix_receiver_name` | string | Até 25 caracteres (limite do BR Code)                               |
 | `pix_receiver_city` | string | Até 15 caracteres (limite do BR Code)                               |
 | `send_slots`        | json   | Ex.: `["09:00","12:00","15:00","18:00"]`, todos entre 09:00 e 18:00 |
 
-As credenciais da Meta (token, `phone_number_id`, `waba_id`, `app_secret`, `verify_token`) ficam em **variáveis de ambiente**, não no banco **[D3]**.
+As credenciais da Meta (token, `phone_number_id`, `waba_id`, `app_secret`, `verify_token`) ficam em **variáveis de ambiente**, não no banco **[D3]**. O mesmo vale para a chave de licença do PrimeVue, as credenciais do provedor de e-mail e o endereço de _Reply-To_.
 
 ### `contacts`
 
@@ -96,21 +100,23 @@ Cada versão é um registro próprio e um template próprio na Meta **[D5]**.
 
 ### `charges`
 
-| Campo                    | Tipo      | Observação                                                                               |
-| ------------------------ | --------- | ---------------------------------------------------------------------------------------- |
-| `contact_id`             | FK        | Obrigatório (RN01)                                                                       |
-| `channel`                | enum      | `whatsapp` ou `email` (RN16)                                                             |
-| `amount_cents`           | int       | > 0 (RN09)                                                                               |
-| `description`            | string    |                                                                                          |
-| `due_date`               | date      |                                                                                          |
-| `send_date`              | date      |                                                                                          |
-| `send_slot`              | time      | Um dos `send_slots` (RN05)                                                               |
-| `scheduled_for`          | timestamp | Calculado: `send_date` + `send_slot`, no fuso de SP, convertido para UTC                 |
-| `financial_status`       | enum      | `pendente`, `paga`, `cancelada`. **Vencida** é derivada (`pendente` e `due_date` < hoje) |
-| `paid_at`, `canceled_at` | timestamp |                                                                                          |
-| `pix_payload`            | text      | Gerado ao salvar e regerado ao editar                                                    |
-| `txid`                   | string    | Referência da cobrança no Pix (até 25 caracteres alfanuméricos)                          |
-| `public_token`           | string    | Único. Aleatório, longo (ex.: 40+ caracteres), gerado na criação e imutável (RN19)       |
+| Campo                    | Tipo         | Observação                                                                                   |
+| ------------------------ | ------------ | -------------------------------------------------------------------------------------------- |
+| `contact_id`             | FK           | Obrigatório (RN01)                                                                           |
+| `channel`                | enum         | `whatsapp` ou `email` (RN16)                                                                 |
+| `amount_cents`           | int          | > 0 (RN09)                                                                                   |
+| `description`            | string       |                                                                                              |
+| `due_date`               | date         |                                                                                              |
+| `send_date`              | date         |                                                                                              |
+| `send_slot`              | time         | Um dos `send_slots` (RN05)                                                                   |
+| `scheduled_for`          | timestamp    | Calculado: `send_date` + `send_slot`, no fuso de SP, convertido para UTC                     |
+| `financial_status`       | enum         | `pendente`, `paga`, `cancelada`. **Vencida** é derivada (`pendente` e `due_date` < hoje)     |
+| `paid_at`, `canceled_at` | timestamp    |                                                                                              |
+| `pix_key_type`           | enum, nulo   | Só para chave específica (RN20). Nulo = chave padrão                                         |
+| `pix_key`                | string, nulo | Só para chave específica, normalizada pelo tipo. Nulo = chave padrão                         |
+| `pix_payload`            | text         | Gerado ao salvar e regerado só ao editar a cobrança. Fixo em relação às configurações (RN21) |
+| `txid`                   | string       | Referência da cobrança no Pix (até 25 caracteres alfanuméricos)                              |
+| `public_token`           | string       | Único. Aleatório, longo (ex.: 40+ caracteres), gerado na criação e imutável (RN19)           |
 
 ### `charge_dispatches`
 
@@ -159,7 +165,7 @@ Registro bruto de todo webhook recebido, para auditoria e depuração **[D6]**.
 ## 4. Fluxo: criar e editar cobrança
 
 1. Validar o contato, o valor, a data e o horário. O horário deve pertencer a `send_slots`, e `scheduled_for` deve estar no futuro (RN05).
-2. Gerar o `txid` e o `pix_payload`.
+2. Gerar o `txid` e o `pix_payload`, com a chave específica da cobrança, se houver, ou a chave padrão. Nome e cidade do recebedor vêm sempre das configurações (RN20, RN21).
 3. Salvar com `financial_status = pendente`.
 4. A edição só é permitida enquanto não houver tentativa de envio (RN06), e o Pix é regerado.
 
@@ -220,6 +226,15 @@ Endpoint único `/webhooks/whatsapp`:
 4. Só um template `aprovado` pode ser ativado. Ativar um desativa o anterior na mesma transação.
 5. Editar um template aprovado cria uma nova versão, que passa pelos passos 1–4 (RN13).
 
+### Formatação das variáveis
+
+Os valores enviados ao contato (variáveis do template do WhatsApp e resumo do e-mail) são sempre formatados para leitura:
+
+- `{{nome}}`: nome do contato como cadastrado;
+- `{{descricao}}`: descrição da cobrança;
+- `{{valor}}`: `R$ 1.234,56` (a partir de `amount_cents`);
+- `{{vencimento}}`: `dd/mm/aaaa`, no fuso de SP.
+
 ## 7.1 Página pública da cobrança
 
 - **Rota:** `GET /c/{token}`, única rota de interface fora da autenticação, com limite de acessos por minuto.
@@ -243,14 +258,14 @@ Endpoint único `/webhooks/whatsapp`:
 
 ## 9. Ambientes e operação
 
-|           | Local                                                    | Produção                                                                                    |
-| --------- | -------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
-| Banco     | Postgres local                                           | Neon                                                                                        |
-| Fila      | Mesmo driver da produção                                 | **[D10]**                                                                                   |
-| Agendador | `schedule:work`                                          | Agendador do Laravel Cloud, **hibernação desligada**                                        |
-| Cloud API | Gateway _fake_ por padrão; real opcional                 | Real                                                                                        |
-| Webhooks  | Túnel HTTPS (ngrok, Expose ou similar) para testes reais | Endpoint público                                                                            |
-| E-mail    | Driver `log` ou captura local (Mailpit/Herd)             | Provedor transacional com domínio autenticado (SPF/DKIM) e _Reply-To_ para o e-mail pessoal |
+|           | Local                                                      | Produção                                                                                                                                              |
+| --------- | ---------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Banco     | Postgres 17 via Docker (bancos `cobriva` e `cobriva_test`) | Neon                                                                                                                                                  |
+| Fila      | Mesmo driver da produção                                   | **[D10]**                                                                                                                                             |
+| Agendador | `schedule:work`                                            | Agendador do Laravel Cloud com **scale to zero**: o ambiente acorda para as tarefas agendadas e requisições HTTP. Tempo de suspensão menor que 1 hora |
+| Cloud API | Gateway _fake_ por padrão; real opcional                   | Real                                                                                                                                                  |
+| Webhooks  | Túnel HTTPS (ngrok, Expose ou similar) para testes reais   | Endpoint público                                                                                                                                      |
+| E-mail    | Driver `log` ou captura local (Mailpit/Herd)               | Provedor transacional com domínio autenticado (SPF/DKIM) e _Reply-To_ para o e-mail pessoal                                                           |
 
 **Testes:** Pest, contra Postgres; chamadas à Meta simuladas (`Http::fake`); _fixtures_ reais de payloads de webhook; testes dedicados do gerador de Pix.
 
@@ -269,20 +284,22 @@ Todas aprovadas em 14/12/2026.
 | D7   | Gerador Pix           | Implementação própria com testes                                                                                                                | Sem dependência; formato pequeno e estável                                       | Risco de erro no CRC ou nos campos, mitigado por testes                                                       |
 | D8   | Agendamento           | Comando de hora em hora que envia o que venceu                                                                                                  | Robusto a atrasos; horários mudam sem deploy                                     | Envio pode ocorrer até 1h após o slot se o comando falhar uma vez                                             |
 | D9   | Novas tentativas      | Automáticas só para erros transitórios (até 3)                                                                                                  | Evita falhas por instabilidade momentânea                                        | Um pouco mais de lógica                                                                                       |
-| D10  | Fila                  | Driver `database` (Postgres)                                                                                                                    | Zero infraestrutura extra; volume mínimo                                         | Fila gerenciada teria painel e escala, desnecessários aqui                                                    |
+| D10  | Fila                  | Driver `database` (Postgres). **Revisão pendente na E7:** com scale to zero, avaliar a fila gerenciada do Laravel Cloud em produção             | Zero infraestrutura extra; volume mínimo                                         | Com scale to zero, o ambiente pode dormir com jobs na fila                                                    |
 | D11  | Base do projeto       | **Revisada:** starter kit Vue do Laravel (já criado), adaptado: sem shadcn-vue, autenticação reduzida ao escopo, PrimeVue como biblioteca de UI | Autenticação, Inertia e testes já prontos; Laravel Boost já configurado          | Trabalho de remoção e reescrita visual; risco de sobrar código do starter kit, mitigado pelo inventário da E0 |
 
 ## 11. Riscos técnicos
 
-| Risco                                                                                                           | Mitigação                                                                                  |
-| --------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
-| **Nono dígito de celulares brasileiros:** o identificador do WhatsApp (`wa_id`) de alguns números chega sem o 9 | Normalizar e comparar telefones considerando as duas formas ao associar mensagens e status |
-| Status de webhook fora de ordem ou duplicados                                                                   | Idempotência por `wamid` e regra de não regressão                                          |
-| Envio duplicado (job repetido, comando sobreposto)                                                              | Trava por cobrança, `withoutOverlapping` no agendador e checagem antes do envio            |
-| Mudanças na Graph API                                                                                           | Versão da API fixada em configuração e revisada periodicamente                             |
-| Payload Pix inválido                                                                                            | Testes com exemplos de referência e um pagamento real de teste antes de usar               |
-| Cold start do Neon na primeira consulta                                                                         | Aceitável para o uso; timeouts de conexão adequados                                        |
-| E-mail de cobrança em spam                                                                                      | Domínio autenticado e provedor transacional; teste real na E10                             |
-| Enumeração de tokens da página pública                                                                          | Token longo e aleatório, limite de acessos e página neutra para token inválido             |
-| Troca de domínio invalida links e template                                                                      | Domínio estável; nova versão de template se mudar                                          |
-| Chave do PrimeVue ausente ou expirada                                                                           | Variável de ambiente conferida no deploy; renovação anual                                  |
+| Risco                                                                                                           | Mitigação                                                                                     |
+| --------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| **Nono dígito de celulares brasileiros:** o identificador do WhatsApp (`wa_id`) de alguns números chega sem o 9 | Normalizar e comparar telefones considerando as duas formas ao associar mensagens e status    |
+| Status de webhook fora de ordem ou duplicados                                                                   | Idempotência por `wamid` e regra de não regressão                                             |
+| Envio duplicado (job repetido, comando sobreposto)                                                              | Trava por cobrança, `withoutOverlapping` no agendador e checagem antes do envio               |
+| Mudanças na Graph API                                                                                           | Versão da API fixada em configuração e revisada periodicamente                                |
+| Payload Pix inválido                                                                                            | Testes com exemplos de referência e um pagamento real de teste antes de usar                  |
+| Cold start do Neon na primeira consulta                                                                         | Aceitável para o uso; timeouts de conexão adequados                                           |
+| Ambiente impedido de dormir por tarefas frequentes                                                              | Todas as tarefas agendadas restritas a 09h–18h e com intervalo maior que o tempo de suspensão |
+| Ambiente dorme com jobs ainda na fila                                                                           | Ver D10 (driver da fila em produção)                                                          |
+| E-mail de cobrança em spam                                                                                      | Domínio autenticado e provedor transacional; teste real na E10                                |
+| Enumeração de tokens da página pública                                                                          | Token longo e aleatório, limite de acessos e página neutra para token inválido                |
+| Troca de domínio invalida links e template                                                                      | Domínio estável; nova versão de template se mudar                                             |
+| Chave do PrimeVue ausente ou expirada                                                                           | Variável de ambiente conferida no deploy; renovação anual                                     |
