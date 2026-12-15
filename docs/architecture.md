@@ -1,7 +1,7 @@
 # Cobriva — Arquitetura
 
-> Versão 1.0 · 14/12/2026 · Status: **aprovada**
-> Baseado em `docs/project.md` v1.2. Os pontos marcados com **[D#]** estão detalhados na seção 10, com prós e contras.
+> Versão 1.1 · 14/12/2026 · Status: **aprovada**
+> Baseado em `docs/project.md` v1.5. Os pontos marcados com **[D#]** estão detalhados na seção 10, com prós e contras.
 
 ## 1. Visão geral
 
@@ -24,123 +24,136 @@ flowchart LR
 
 Organização por domínio dentro do Laravel, sem pacotes separados:
 
-| Módulo | Responsabilidade |
-|---|---|
-| **Auth** | Login do único usuário, troca de senha e autenticação em dois fatores. Sem cadastro público nem recuperação por e-mail. |
-| **Settings** | Dados do recebedor Pix e horários de envio. |
-| **Contacts** | CRUD de contatos e normalização de telefone. |
-| **Charges** | Cobranças, estado financeiro, agendamento e ações. |
-| **Pix** | Geração do payload BR Code estático (Copia e Cola). |
-| **Templates** | Criação, versão, submissão à Meta, status e template ativo. |
-| **Messaging** | Cliente da Cloud API, jobs de envio e registro das tentativas. |
-| **Webhooks** | Verificação, validação de assinatura, registro e despacho dos eventos. |
-| **Inbox** | Mensagens recebidas, associação a contatos e marcação de leitura. |
+| Módulo        | Responsabilidade                                                                                                        |
+| ------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| **Auth**      | Login do único usuário, troca de senha e autenticação em dois fatores. Sem cadastro público nem recuperação por e-mail. |
+| **Settings**  | Dados do recebedor Pix e horários de envio.                                                                             |
+| **Contacts**  | CRUD de contatos e normalização de telefone.                                                                            |
+| **Charges**   | Cobranças, estado financeiro, agendamento e ações.                                                                      |
+| **Pix**       | Geração do payload BR Code estático (Copia e Cola).                                                                     |
+| **Templates** | Criação, versão, submissão à Meta, status e template ativo.                                                             |
+| **Messaging** | Cliente da Cloud API, envio de e-mail (Mailable), jobs de envio e registro das tentativas.                              |
+| **Webhooks**  | Verificação, validação de assinatura, registro e despacho dos eventos.                                                  |
+| **Inbox**     | Mensagens recebidas, associação a contatos e marcação de leitura.                                                       |
 
-O cliente da Cloud API fica atrás de uma **interface** (por exemplo, `WhatsAppGateway`), com uma implementação real e uma *fake* para testes e desenvolvimento.
+O cliente da Cloud API fica atrás de uma **interface** (por exemplo, `WhatsAppGateway`), com uma implementação real e uma _fake_ para testes e desenvolvimento.
+
+O job de envio escolhe o "carteiro" pelo canal da cobrança: WhatsApp via `WhatsAppGateway`, e e-mail via um Mailable do Laravel com view Blade fixa (nos testes, `Mail::fake`).
 
 ## 3. Modelo de dados
 
 Valores monetários em **centavos (inteiro)**. Datas e horas armazenadas em **UTC** e exibidas em America/Sao_Paulo **[D1]**.
 
 ### `users`
+
 Tabela padrão do Laravel. Um único registro, criado por comando Artisan ou seeder.
 
 ### `settings`
+
 Registro único **[D2]**.
 
-| Campo | Tipo | Observação |
-|---|---|---|
-| `pix_key` | string | Chave Pix do recebedor |
-| `pix_receiver_name` | string | Até 25 caracteres (limite do BR Code) |
-| `pix_receiver_city` | string | Até 15 caracteres (limite do BR Code) |
-| `send_slots` | json | Ex.: `["09:00","12:00","15:00","18:00"]`, todos entre 09:00 e 18:00 |
+| Campo               | Tipo   | Observação                                                          |
+| ------------------- | ------ | ------------------------------------------------------------------- |
+| `pix_key_type`      | enum   | `cpf`, `cnpj`, `email`, `phone` ou `random`                         |
+| `pix_key`           | string | Chave Pix do recebedor, até 77 caracteres, normalizada pelo tipo    |
+| `pix_receiver_name` | string | Até 25 caracteres (limite do BR Code)                               |
+| `pix_receiver_city` | string | Até 15 caracteres (limite do BR Code)                               |
+| `send_slots`        | json   | Ex.: `["09:00","12:00","15:00","18:00"]`, todos entre 09:00 e 18:00 |
 
 As credenciais da Meta (token, `phone_number_id`, `waba_id`, `app_secret`, `verify_token`) ficam em **variáveis de ambiente**, não no banco **[D3]**.
 
 ### `contacts`
 
-| Campo | Tipo | Observação |
-|---|---|---|
-| `name` | string | |
-| `phone` | string | Formato E.164 (`+5511912345678`), único **entre contatos não excluídos** (índice único parcial `WHERE deleted_at IS NULL`) |
-| `deleted_at` | timestamp | Soft delete **[D4 ✔]** |
+| Campo        | Tipo         | Observação                                                                                                                 |
+| ------------ | ------------ | -------------------------------------------------------------------------------------------------------------------------- |
+| `name`       | string       |                                                                                                                            |
+| `phone`      | string       | Formato E.164 (`+5511912345678`), único **entre contatos não excluídos** (índice único parcial `WHERE deleted_at IS NULL`) |
+| `email`      | string, nulo | Opcional. Necessário para o canal e-mail (RN16)                                                                            |
+| `deleted_at` | timestamp    | Soft delete **[D4 ✔]**                                                                                                     |
 
 Regras do soft delete:
+
 - Cobranças e mensagens de um contato excluído continuam visíveis, com o contato marcado como "excluído".
 - Não é possível criar cobranças para contatos excluídos. Cobranças ainda agendadas do contato seguem as regras normais e podem ser canceladas.
 - O telefone de um contato excluído pode ser usado num novo contato. Mensagens recebidas são associadas ao contato **ativo** com aquele telefone.
 - Restaurar um contato é bloqueado se outro contato ativo já usar o mesmo telefone.
 
 ### `message_templates`
+
 Cada versão é um registro próprio e um template próprio na Meta **[D5]**.
 
-| Campo | Tipo | Observação |
-|---|---|---|
-| `name` | string | Nome na Meta, em minúsculas com `_`, inclui a versão (ex.: `cobranca_v2`) |
-| `version` | int | |
-| `body` | text | Texto com variáveis da lista fechada (`{{nome}}`, `{{descricao}}`, `{{valor}}`, `{{vencimento}}`, `{{pix}}`) |
-| `status` | enum | `rascunho`, `em_analise`, `aprovado`, `rejeitado`, `pausado` |
-| `meta_category` | string | Categoria informada pela Meta (detecta reclassificação) |
-| `meta_template_id` | string | ID retornado na submissão |
-| `rejection_reason` | text | Quando houver |
-| `is_active` | bool | No máximo um `true` (garantido por índice parcial no Postgres) |
-| `submitted_at`, `approved_at` | timestamp | |
+| Campo                         | Tipo      | Observação                                                                                                   |
+| ----------------------------- | --------- | ------------------------------------------------------------------------------------------------------------ |
+| `name`                        | string    | Nome na Meta, em minúsculas com `_`, inclui a versão (ex.: `cobranca_v2`)                                    |
+| `version`                     | int       |                                                                                                              |
+| `body`                        | text      | Texto com variáveis da lista fechada (`{{nome}}`, `{{descricao}}`, `{{valor}}`, `{{vencimento}}`, `{{pix}}`) |
+| `status`                      | enum      | `rascunho`, `em_analise`, `aprovado`, `rejeitado`, `pausado`                                                 |
+| `meta_category`               | string    | Categoria informada pela Meta (detecta reclassificação)                                                      |
+| `meta_template_id`            | string    | ID retornado na submissão                                                                                    |
+| `rejection_reason`            | text      | Quando houver                                                                                                |
+| `is_active`                   | bool      | No máximo um `true` (garantido por índice parcial no Postgres)                                               |
+| `submitted_at`, `approved_at` | timestamp |                                                                                                              |
 
 ### `charges`
 
-| Campo | Tipo | Observação |
-|---|---|---|
-| `contact_id` | FK | Obrigatório (RN01) |
-| `amount_cents` | int | > 0 (RN09) |
-| `description` | string | |
-| `due_date` | date | |
-| `send_date` | date | |
-| `send_slot` | time | Um dos `send_slots` (RN05) |
-| `scheduled_for` | timestamp | Calculado: `send_date` + `send_slot`, no fuso de SP, convertido para UTC |
-| `financial_status` | enum | `pendente`, `paga`, `cancelada`. **Vencida** é derivada (`pendente` e `due_date` < hoje) |
-| `paid_at`, `canceled_at` | timestamp | |
-| `pix_payload` | text | Gerado ao salvar e regerado ao editar |
-| `txid` | string | Referência da cobrança no Pix (até 25 caracteres alfanuméricos) |
+| Campo                    | Tipo      | Observação                                                                               |
+| ------------------------ | --------- | ---------------------------------------------------------------------------------------- |
+| `contact_id`             | FK        | Obrigatório (RN01)                                                                       |
+| `channel`                | enum      | `whatsapp` ou `email` (RN16)                                                             |
+| `amount_cents`           | int       | > 0 (RN09)                                                                               |
+| `description`            | string    |                                                                                          |
+| `due_date`               | date      |                                                                                          |
+| `send_date`              | date      |                                                                                          |
+| `send_slot`              | time      | Um dos `send_slots` (RN05)                                                               |
+| `scheduled_for`          | timestamp | Calculado: `send_date` + `send_slot`, no fuso de SP, convertido para UTC                 |
+| `financial_status`       | enum      | `pendente`, `paga`, `cancelada`. **Vencida** é derivada (`pendente` e `due_date` < hoje) |
+| `paid_at`, `canceled_at` | timestamp |                                                                                          |
+| `pix_payload`            | text      | Gerado ao salvar e regerado ao editar                                                    |
+| `txid`                   | string    | Referência da cobrança no Pix (até 25 caracteres alfanuméricos)                          |
 
 ### `charge_dispatches`
+
 Cada tentativa de envio gera um registro. O reenvio (RN08) cria uma nova tentativa.
 
-| Campo | Tipo | Observação |
-|---|---|---|
-| `charge_id` | FK | |
-| `message_template_id` | FK | Versão usada no envio (histórico) |
-| `status` | enum | `enviada`, `entregue`, `lida`, `falhou` |
-| `wamid` | string | ID da mensagem na Meta, único. Chave para os webhooks |
-| `error_code`, `error_message` | | Quando falhar |
-| `sent_at`, `delivered_at`, `read_at`, `failed_at` | timestamp | |
+| Campo                                             | Tipo         | Observação                                                            |
+| ------------------------------------------------- | ------------ | --------------------------------------------------------------------- |
+| `charge_id`                                       | FK           |                                                                       |
+| `channel`                                         | enum         | Canal usado nesta tentativa                                           |
+| `message_template_id`                             | FK, nulo     | Versão usada no envio (histórico). Nulo no e-mail                     |
+| `status`                                          | enum         | `enviada`, `entregue`, `lida`, `falhou`                               |
+| `wamid`                                           | string, nulo | ID da mensagem na Meta, único. Chave para os webhooks. Nulo no e-mail |
+| `error_code`, `error_message`                     |              | Quando falhar                                                         |
+| `sent_at`, `delivered_at`, `read_at`, `failed_at` | timestamp    |                                                                       |
 
 **Estado de envio exibido na cobrança** (derivado):
+
 - sem tentativa e cobrança não cancelada → **agendada**;
 - com tentativas → status da tentativa mais recente;
 - cancelada antes do envio → sem estado de envio.
 
 ### `inbound_messages`
 
-| Campo | Tipo | Observação |
-|---|---|---|
-| `contact_id` | FK, nulo | Nulo = "não cadastrado" |
-| `from_phone` | string | Telefone de origem, normalizado |
-| `wamid` | string | Único (idempotência) |
-| `type` | string | `text`, `image`, `document`, `audio`… |
-| `body` | text, nulo | Texto, apenas quando `type = text` |
-| `caption` | text, nulo | Legenda de mídia (a mídia não é baixada) |
-| `received_at` | timestamp | |
-| `seen_at` | timestamp, nulo | Visualizada no Cobriva (base do contador de não lidas) |
+| Campo         | Tipo            | Observação                                             |
+| ------------- | --------------- | ------------------------------------------------------ |
+| `contact_id`  | FK, nulo        | Nulo = "não cadastrado"                                |
+| `from_phone`  | string          | Telefone de origem, normalizado                        |
+| `wamid`       | string          | Único (idempotência)                                   |
+| `type`        | string          | `text`, `image`, `document`, `audio`…                  |
+| `body`        | text, nulo      | Texto, apenas quando `type = text`                     |
+| `caption`     | text, nulo      | Legenda de mídia (a mídia não é baixada)               |
+| `received_at` | timestamp       |                                                        |
+| `seen_at`     | timestamp, nulo | Visualizada no Cobriva (base do contador de não lidas) |
 
 ### `webhook_events`
+
 Registro bruto de todo webhook recebido, para auditoria e depuração **[D6]**.
 
-| Campo | Tipo |
-|---|---|
-| `type` | string |
-| `payload` | jsonb |
+| Campo          | Tipo            |
+| -------------- | --------------- |
+| `type`         | string          |
+| `payload`      | jsonb           |
 | `processed_at` | timestamp, nulo |
-| `error` | text, nulo |
+| `error`        | text, nulo      |
 
 ## 4. Fluxo: criar e editar cobrança
 
@@ -150,6 +163,7 @@ Registro bruto de todo webhook recebido, para auditoria e depuração **[D6]**.
 4. A edição só é permitida enquanto não houver tentativa de envio (RN06), e o Pix é regerado.
 
 ### Geração do Pix (BR Code estático)
+
 O payload segue o padrão EMV do Banco Central: indicador de formato, conta (`br.gov.bcb.pix` + chave), MCC `0000`, moeda `986`, valor, país `BR`, nome, cidade, `txid` e CRC16 ao final. Pode ser implementado em uma classe pequena ou com uma biblioteca **[D7]**. A especificação deve ser coberta por testes com payloads de referência.
 
 ## 5. Fluxo: envio agendado
@@ -172,10 +186,12 @@ sequenceDiagram
 ```
 
 Pontos de projeto:
+
 - **O comando roda de hora em hora, não em cada slot.** Ele envia tudo que estiver vencido (`scheduled_for <= agora`). Isso cobre os envios atrasados (RN15) sem lógica extra, e mudar os horários não exige novo deploy **[D8]**.
 - **Envio único:** o job usa trava (lock) por cobrança e confere de novo o estado antes de chamar a API, para nunca enviar em duplicidade.
 - **Erros:** falhas transitórias (timeout, 5xx, limite de taxa) têm um número pequeno de novas tentativas automáticas. Erros definitivos (4xx, template inválido) viram `falhou` na hora **[D9]**.
 - **Fila:** driver `database` no próprio Postgres ou fila gerenciada do Laravel Cloud **[D10]**.
+- **Canal e-mail:** o mesmo comando e o mesmo job atendem os dois canais. No e-mail, o job verifica se o contato tem e-mail (RN16), envia o Mailable e registra `enviada` ou `falhou` conforme a resposta do provedor (RN17), sem webhooks. Templates de WhatsApp não são exigidos.
 
 ## 6. Fluxo: webhooks
 
@@ -183,17 +199,17 @@ Endpoint único `/webhooks/whatsapp`:
 
 - **GET:** verificação da assinatura do webhook pela Meta (`hub.verify_token` → retorna `hub.challenge`).
 - **POST:**
-  1. Valida o cabeçalho `X-Hub-Signature-256` com o `app_secret`. Se for inválido, rejeita.
-  2. Grava em `webhook_events`.
-  3. Responde **200** imediatamente.
-  4. Processa em job na fila.
+    1. Valida o cabeçalho `X-Hub-Signature-256` com o `app_secret`. Se for inválido, rejeita.
+    2. Grava em `webhook_events`.
+    3. Responde **200** imediatamente.
+    4. Processa em job na fila.
 
-| Evento | Efeito |
-|---|---|
+| Evento                                                     | Efeito                                                                                                                                            |
+| ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Status de mensagem (`sent`, `delivered`, `read`, `failed`) | Atualiza a tentativa pelo `wamid`. **Nunca regride** o status (um `delivered` atrasado não sobrescreve `read`), mas `failed` sempre é registrado. |
-| Mensagem recebida | Cria `inbound_messages` (idempotente pelo `wamid`) e associa ao contato pelo telefone. |
-| Status de template | Atualiza o status do template (aprovado, rejeitado com motivo, pausado). |
-| Mudança de categoria de template | Atualiza `meta_category` e exibe alerta se deixar de ser utilidade. |
+| Mensagem recebida                                          | Cria `inbound_messages` (idempotente pelo `wamid`) e associa ao contato pelo telefone.                                                            |
+| Status de template                                         | Atualiza o status do template (aprovado, rejeitado com motivo, pausado).                                                                          |
+| Mudança de categoria de template                           | Atualiza `meta_category` e exibe alerta se deixar de ser utilidade.                                                                               |
 
 ## 7. Fluxo: templates
 
@@ -208,47 +224,51 @@ Endpoint único `/webhooks/whatsapp`:
 - Páginas Inertia + Vue, componentes PrimeVue com tema configurado a partir dos tokens do `docs/styleguide.md`.
 - **Sem Tailwind:** os estilos vêm do tema do PrimeVue e de CSS próprio com variáveis CSS dos tokens do styleguide.
 - **Ícones:** `@primeicons/vue`, a biblioteca oficial do PrimeVue, com ícones como componentes SVG importados individualmente.
+- **Licença do PrimeVue:** versão 5 sob a Community License gratuita. A chave de licença fica em variável de ambiente, fora do repositório, e é renovada anualmente.
 - Páginas previstas: login, cobranças (lista e formulário), contatos, templates, caixa de entrada e configurações.
 - O formato de valores, datas e telefones e as cores de estado serão definidos na implementação (`project.md`, seção 13).
 - **Base do projeto:** o repositório foi criado com o starter kit Vue do Laravel. Ele será adaptado: remoção do shadcn-vue e do que estiver fora do escopo, e troca da camada visual para PrimeVue **[D11]**.
 
 ## 9. Ambientes e operação
 
-| | Local | Produção |
-|---|---|---|
-| Banco | Postgres local | Neon |
-| Fila | Mesmo driver da produção | **[D10]** |
-| Agendador | `schedule:work` | Agendador do Laravel Cloud, **hibernação desligada** |
-| Cloud API | Gateway *fake* por padrão; real opcional | Real |
-| Webhooks | Túnel HTTPS (ngrok, Expose ou similar) para testes reais | Endpoint público |
+|           | Local                                                    | Produção                                                                                    |
+| --------- | -------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| Banco     | Postgres local                                           | Neon                                                                                        |
+| Fila      | Mesmo driver da produção                                 | **[D10]**                                                                                   |
+| Agendador | `schedule:work`                                          | Agendador do Laravel Cloud, **hibernação desligada**                                        |
+| Cloud API | Gateway _fake_ por padrão; real opcional                 | Real                                                                                        |
+| Webhooks  | Túnel HTTPS (ngrok, Expose ou similar) para testes reais | Endpoint público                                                                            |
+| E-mail    | Driver `log` ou captura local (Mailpit/Herd)             | Provedor transacional com domínio autenticado (SPF/DKIM) e _Reply-To_ para o e-mail pessoal |
 
-**Testes:** Pest, contra Postgres; chamadas à Meta simuladas (`Http::fake`); *fixtures* reais de payloads de webhook; testes dedicados do gerador de Pix.
+**Testes:** Pest, contra Postgres; chamadas à Meta simuladas (`Http::fake`); _fixtures_ reais de payloads de webhook; testes dedicados do gerador de Pix.
 
 ## 10. Decisões de arquitetura
 
 Todas aprovadas em 14/12/2026.
 
-| # | Decisão | Escolha | A favor | Contra |
-|---|---|---|---|---|
-| D1 | Fuso | Armazenar em UTC, exibir em SP | Padrão seguro, sem ambiguidade | Conversões no cálculo de `scheduled_for` e na exibição |
-| D2 | Configurações | Tabela de registro único | Editável pela interface | Mais uma tabela; poderia ser `.env`, mas sem edição pela UI |
-| D3 | Credenciais Meta | Variáveis de ambiente | Segredos fora do banco; padrão do Laravel Cloud | Trocar o token exige alterar o ambiente, não a UI |
-| D4 ✔ | Exclusão de contato | **Aprovado:** soft delete, com unicidade de telefone só entre contatos ativos | Preserva o histórico de cobranças e mensagens; o telefone pode ser reaproveitado | Restauração pode conflitar com contato ativo (bloqueada) |
-| D5 | Versões de template | Um registro e um template na Meta por versão | Simples, histórico claro, evita limites de edição da Meta | Acumula templates antigos na conta Meta |
-| D6 | Log bruto de webhooks | Sim, com limpeza periódica | Depuração e reprocessamento | Volume de dados (pequeno neste uso) |
-| D7 | Gerador Pix | Implementação própria com testes | Sem dependência; formato pequeno e estável | Risco de erro no CRC ou nos campos, mitigado por testes |
-| D8 | Agendamento | Comando de hora em hora que envia o que venceu | Robusto a atrasos; horários mudam sem deploy | Envio pode ocorrer até 1h após o slot se o comando falhar uma vez |
-| D9 | Novas tentativas | Automáticas só para erros transitórios (até 3) | Evita falhas por instabilidade momentânea | Um pouco mais de lógica |
-| D10 | Fila | Driver `database` (Postgres) | Zero infraestrutura extra; volume mínimo | Fila gerenciada teria painel e escala, desnecessários aqui |
-| D11 | Base do projeto | **Revisada:** starter kit Vue do Laravel (já criado), adaptado: sem shadcn-vue, autenticação reduzida ao escopo, PrimeVue como biblioteca de UI | Autenticação, Inertia e testes já prontos; Laravel Boost já configurado | Trabalho de remoção e reescrita visual; risco de sobrar código do starter kit, mitigado pelo inventário da E0 |
+| #    | Decisão               | Escolha                                                                                                                                         | A favor                                                                          | Contra                                                                                                        |
+| ---- | --------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| D1   | Fuso                  | Armazenar em UTC, exibir em SP                                                                                                                  | Padrão seguro, sem ambiguidade                                                   | Conversões no cálculo de `scheduled_for` e na exibição                                                        |
+| D2   | Configurações         | Tabela de registro único                                                                                                                        | Editável pela interface                                                          | Mais uma tabela; poderia ser `.env`, mas sem edição pela UI                                                   |
+| D3   | Credenciais Meta      | Variáveis de ambiente                                                                                                                           | Segredos fora do banco; padrão do Laravel Cloud                                  | Trocar o token exige alterar o ambiente, não a UI                                                             |
+| D4 ✔ | Exclusão de contato   | **Aprovado:** soft delete, com unicidade de telefone só entre contatos ativos                                                                   | Preserva o histórico de cobranças e mensagens; o telefone pode ser reaproveitado | Restauração pode conflitar com contato ativo (bloqueada)                                                      |
+| D5   | Versões de template   | Um registro e um template na Meta por versão                                                                                                    | Simples, histórico claro, evita limites de edição da Meta                        | Acumula templates antigos na conta Meta                                                                       |
+| D6   | Log bruto de webhooks | Sim, com limpeza periódica                                                                                                                      | Depuração e reprocessamento                                                      | Volume de dados (pequeno neste uso)                                                                           |
+| D7   | Gerador Pix           | Implementação própria com testes                                                                                                                | Sem dependência; formato pequeno e estável                                       | Risco de erro no CRC ou nos campos, mitigado por testes                                                       |
+| D8   | Agendamento           | Comando de hora em hora que envia o que venceu                                                                                                  | Robusto a atrasos; horários mudam sem deploy                                     | Envio pode ocorrer até 1h após o slot se o comando falhar uma vez                                             |
+| D9   | Novas tentativas      | Automáticas só para erros transitórios (até 3)                                                                                                  | Evita falhas por instabilidade momentânea                                        | Um pouco mais de lógica                                                                                       |
+| D10  | Fila                  | Driver `database` (Postgres)                                                                                                                    | Zero infraestrutura extra; volume mínimo                                         | Fila gerenciada teria painel e escala, desnecessários aqui                                                    |
+| D11  | Base do projeto       | **Revisada:** starter kit Vue do Laravel (já criado), adaptado: sem shadcn-vue, autenticação reduzida ao escopo, PrimeVue como biblioteca de UI | Autenticação, Inertia e testes já prontos; Laravel Boost já configurado          | Trabalho de remoção e reescrita visual; risco de sobrar código do starter kit, mitigado pelo inventário da E0 |
 
 ## 11. Riscos técnicos
 
-| Risco | Mitigação |
-|---|---|
+| Risco                                                                                                           | Mitigação                                                                                  |
+| --------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
 | **Nono dígito de celulares brasileiros:** o identificador do WhatsApp (`wa_id`) de alguns números chega sem o 9 | Normalizar e comparar telefones considerando as duas formas ao associar mensagens e status |
-| Status de webhook fora de ordem ou duplicados | Idempotência por `wamid` e regra de não regressão |
-| Envio duplicado (job repetido, comando sobreposto) | Trava por cobrança, `withoutOverlapping` no agendador e checagem antes do envio |
-| Mudanças na Graph API | Versão da API fixada em configuração e revisada periodicamente |
-| Payload Pix inválido | Testes com exemplos de referência e um pagamento real de teste antes de usar |
-| Cold start do Neon na primeira consulta | Aceitável para o uso; timeouts de conexão adequados |
+| Status de webhook fora de ordem ou duplicados                                                                   | Idempotência por `wamid` e regra de não regressão                                          |
+| Envio duplicado (job repetido, comando sobreposto)                                                              | Trava por cobrança, `withoutOverlapping` no agendador e checagem antes do envio            |
+| Mudanças na Graph API                                                                                           | Versão da API fixada em configuração e revisada periodicamente                             |
+| Payload Pix inválido                                                                                            | Testes com exemplos de referência e um pagamento real de teste antes de usar               |
+| Cold start do Neon na primeira consulta                                                                         | Aceitável para o uso; timeouts de conexão adequados                                        |
+| E-mail de cobrança em spam                                                                                      | Domínio autenticado e provedor transacional; teste real na E10                             |
+| Chave do PrimeVue ausente ou expirada                                                                           | Variável de ambiente conferida no deploy; renovação anual                                  |

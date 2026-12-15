@@ -1,7 +1,7 @@
 # Cobriva — Plano de Implementação
 
 > Versão 1.0 · 14/12/2026 · Status: **aprovado**
-> Baseado em `docs/project.md` v1.2 e `docs/architecture.md` v1.0.
+> Baseado em `docs/project.md` v1.5 e `docs/architecture.md` v1.1.
 
 ## 1. Princípios
 
@@ -31,6 +31,9 @@ flowchart LR
     E8 --> E9[E9 Caixa de entrada]
     E2 --> E9
     E9 --> E10[E10 Validação real e go-live]
+    E7 --> E71[E7.1 Envio por e-mail]
+    E71 --> E10
+    V2[V2 Configuração de e-mail] -.-> E10
     V1[V1 Validação manual da Meta] -.-> E10
 ```
 
@@ -48,6 +51,7 @@ E1, E2, E3 e E5 podem andar em paralelo depois da E0. **V1** é uma tarefa manua
 - **Remover o shadcn-vue:** dependências, componentes gerados, configuração (`components.json`) e imports. Reescrever com PrimeVue as páginas mantidas, como login, layout, troca de senha e dois fatores.
 - **Remover o Tailwind:** dependências, configuração, diretivas e classes utilitárias. Os estilos vêm do tema do PrimeVue (preset com os tokens do styleguide) e de CSS próprio baseado em variáveis CSS desses mesmos tokens.
 - **Ícones:** instalar `@primeicons/vue` e remover a biblioteca de ícones do starter kit, substituindo os usos.
+- **Licença do PrimeVue:** configurar a chave da Community License por variável de ambiente (local e produção), sem commitá-la. A forma de configurar segue a documentação oficial (consultar o MCP do PrimeVue).
 - **MCP do PrimeVue:** configurar o servidor `@primevue/mcp` para os agentes usados no projeto, seguindo o guia oficial (exige Node.js 22 ou superior). Não registrar o servidor duas vezes, manualmente e via plugin.
 - Banco trocado para Postgres local e Pest configurado contra Postgres.
 - Inertia + Vue + PrimeVue, com tema inicial derivado dos tokens do `docs/styleguide.md`.
@@ -159,6 +163,16 @@ E1, E2, E3 e E5 podem andar em paralelo depois da E0. **V1** é uma tarefa manua
 - erro transitório e erro definitivo;
 - reenvio.
 
+### E7.1 — Envio por e-mail
+
+- Campo `email` (opcional) nos contatos, com validação.
+- Campo `channel` (WhatsApp ou e-mail) nas cobranças e nas tentativas de envio. Na interface, a opção e-mail só aparece se o contato tiver e-mail (RN16).
+- Mailable com view Blade fixa: nome do contato, descrição, valor, vencimento e código Pix, com _Reply-To_ configurável.
+- O job de envio passa a escolher o canal. No e-mail, o estado fica `enviada` ou `falhou` (RN17), sem template de WhatsApp.
+- Reenvio após falha também para o e-mail.
+
+**Pronto quando:** há testes com `Mail::fake` para envio no horário, contato sem e-mail (falha), erro do provedor (falha) e reenvio, e o fluxo de WhatsApp continua passando nos testes existentes.
+
 ### E8 — Webhooks
 
 - `GET /webhooks/whatsapp` para verificação e `POST` com validação de `X-Hub-Signature-256`.
@@ -187,6 +201,7 @@ E1, E2, E3 e E5 podem andar em paralelo depois da E0. **V1** é uma tarefa manua
 - Configurar as credenciais reais em produção e registrar o webhook na Meta.
 - Criar e submeter o template real pelo Cobriva e confirmar a aprovação como **utilidade**.
 - Fazer uma cobrança real de ponta a ponta para um número seu: envio, entrega, leitura, resposta na caixa de entrada e pagamento Pix de valor simbólico.
+- Enviar uma cobrança real por e-mail e confirmar que ela chega à caixa de entrada, não ao spam (depende de V2).
 - Revisar todos os critérios de aceite da seção 12 do `project.md`.
 
 **Pronto quando:** todos os critérios de aceite estiverem verificados em produção.
@@ -196,6 +211,12 @@ E1, E2, E3 e E5 podem andar em paralelo depois da E0. **V1** é uma tarefa manua
 1. Criar o app na Meta, a WABA e testar envio e webhook com o número de teste gratuito, se disponível.
 2. Comprar e registrar o número dedicado.
 3. Guardar _payloads_ reais de webhook para usar como _fixtures_ nas entregas E8 e E9.
+
+### V2 — Configuração de e-mail (você)
+
+1. Escolher o provedor de e-mail transacional e o domínio remetente.
+2. Configurar SPF e DKIM (e, de preferência, DMARC) no DNS do domínio.
+3. Definir o endereço de _Reply-To_ (seu e-mail pessoal).
 
 ## 4. Definição de pronto (todas as entregas)
 

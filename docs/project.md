@@ -1,11 +1,11 @@
 # Cobriva — Definição do Projeto
 
-> Versão 1.4 · 14/12/2026 · Status: **aprovada**
+> Versão 1.5 · 14/12/2026 · Status: **aprovada**
 > Documento derivado de `docs/idea.md`, que permanece como registro da concepção original.
 
 ## 1. Visão geral
 
-O **Cobriva** é uma aplicação pessoal, de usuário único, para cadastrar cobranças avulsas e enviá-las automaticamente, na data e hora programadas, por WhatsApp. O envio usa a API oficial da Meta, a partir de um número dedicado, e cada mensagem leva um código Pix Copia e Cola estático. A confirmação do pagamento é manual. As mensagens recebidas dos contatos ficam disponíveis numa caixa de entrada somente leitura.
+O **Cobriva** é uma aplicação pessoal, de usuário único, para cadastrar cobranças avulsas e enviá-las automaticamente, na data e hora programadas, por WhatsApp ou, opcionalmente, por e-mail. O WhatsApp usa a API oficial da Meta, a partir de um número dedicado, e cada mensagem leva um código Pix Copia e Cola estático. A confirmação do pagamento é manual. As mensagens recebidas dos contatos ficam disponíveis numa caixa de entrada somente leitura.
 
 **Tagline:** Cobranças no automático.
 
@@ -43,11 +43,11 @@ Cobrar alguém manualmente exige lembrar a data, redigir a mensagem, gerar o có
 
 ### 5.3 Contatos
 
-- Cadastro, edição e exclusão de contatos, com **nome** e **telefone** (WhatsApp).
+- Cadastro, edição e exclusão de contatos, com **nome**, **telefone** (WhatsApp) e **e-mail** (opcional).
 
 ### 5.4 Cobranças
 
-- Campos: **contato** (um único), **valor**, **descrição**, **vencimento**, **data de envio** e **horário de envio**.
+- Campos: **contato** (um único), **canal** (WhatsApp ou e-mail), **valor**, **descrição**, **vencimento**, **data de envio** e **horário de envio**.
 - O horário de envio é escolhido entre os horários fixos da configuração. Não existe hora livre. O formulário pode sugerir a data de vencimento como data de envio, sempre editável.
 - Cada cobrança gera um **Pix Copia e Cola estático** com o valor, a partir dos dados do recebedor.
 - Ações:
@@ -84,6 +84,14 @@ Cobrar alguém manualmente exige lembrar a data, redigir a mensagem, gerar o có
 - Contador de mensagens não lidas.
 - Não há resposta pelo aplicativo.
 
+### 5.8 Envio por e-mail
+
+- Canal opcional, escolhido em cada cobrança e disponível só quando o contato tem e-mail.
+- O conteúdo vem de um **template Blade fixo no código**, com nome do contato, descrição, valor, vencimento e código Pix. Não há cadastro nem aprovação de template para o e-mail.
+- Usa o mesmo agendador e os mesmos horários fixos do WhatsApp.
+- Sem rastreamento de entrega ou leitura: o estado é só **enviada** ou **falhou**, conforme a resposta do provedor.
+- As respostas vão para o e-mail pessoal do usuário (_Reply-To_) e não aparecem na caixa de entrada do Cobriva.
+
 ## 6. Regras de negócio
 
 **RN01 — Relação 1:1.** Cada cobrança pertence a exatamente um contato. Não há rateio (divisão de uma cobrança entre vários contatos).
@@ -109,6 +117,8 @@ Cobrar alguém manualmente exige lembrar a data, redigir a mensagem, gerar o có
 | Lida     | Confirmada por webhook                       |
 | Falhou   | Recusa da API ou falha informada por webhook |
 
+No canal e-mail, apenas Agendada, Enviada e Falhou se aplicam (RN17).
+
 **RN05 — Envio no futuro.** A combinação de data e horário de envio deve estar no futuro no momento do agendamento. O horário precisa ser um dos horários fixos da configuração.
 
 **RN06 — Edição.** Uma cobrança só pode ser editada enquanto o envio estiver agendado. Depois do envio, apenas o estado financeiro pode mudar.
@@ -131,6 +141,10 @@ Cobrar alguém manualmente exige lembrar a data, redigir a mensagem, gerar o có
 
 **RN15 — Envios atrasados.** Uma cobrança agendada que não foi processada no horário previsto (por indisponibilidade) é enviada na execução seguinte do agendador.
 
+**RN16 — Canal.** Cada cobrança tem um único canal, WhatsApp ou e-mail, escolhido no cadastro e editável enquanto o envio estiver agendado. O canal e-mail exige que o contato tenha e-mail no momento do agendamento e do envio. Se não tiver, o envio falha.
+
+**RN17 — Estados no e-mail.** No canal e-mail, o envio passa de Agendada para Enviada (aceito pelo provedor) ou Falhou. Não há Entregue nem Lida. O template de WhatsApp (RN12) não se aplica ao e-mail.
+
 ## 7. Fora do escopo do MVP (evoluções possíveis)
 
 São possibilidades, não compromissos:
@@ -145,7 +159,9 @@ São possibilidades, não compromissos:
 - Templates com cabeçalho, botões, mídia ou outras categorias e idiomas.
 - Envio em hora livre (fora dos horários fixos).
 - Dashboard financeiro e indicadores.
-- Outros canais de comunicação.
+- Outros canais além de WhatsApp e e-mail.
+- Rastreamento de entrega e leitura de e-mail, e respostas de e-mail na caixa de entrada.
+- Edição do texto do e-mail pela interface.
 - Multiusuário / SaaS.
 
 ## 8. Descartado nesta fase
@@ -170,6 +186,8 @@ São possibilidades, não compromissos:
 - Laravel Cloud com agendador nativo e **hibernação desligada**, já que com ela ligada o agendador e os workers não executam.
 - Endpoint HTTPS público para receber webhooks (status de mensagens, status de templates e mensagens recebidas).
 - Banco Postgres gerenciado (Neon).
+- Provedor de envio de e-mail transacional e domínio com SPF e DKIM configurados.
+- Licença Community gratuita do PrimeVue (chave renovada anualmente).
 
 ## 11. Riscos
 
@@ -181,6 +199,8 @@ São possibilidades, não compromissos:
 | Mudanças de preço ou de regras da Meta                   | Custo ou comportamento inesperado             | Volume baixo; revisar as regras antes da implantação                                                    |
 | Indisponibilidade do servidor ou do agendador            | Cobrança não enviada no horário               | Envios atrasados processados na execução seguinte (RN15); estado visível                                |
 | Pix estático sem identificação automática                | Conciliação apenas manual                     | Aceito por premissa; a descrição ajuda a identificar o pagamento                                        |
+| E-mail de cobrança classificado como spam                | Contato não vê a cobrança                     | Domínio autenticado (SPF/DKIM), provedor transacional e texto neutro                                    |
+| Licença do PrimeVue expirada                             | Aviso de licença na interface                 | Renovação anual da Community License registrada como tarefa recorrente                                  |
 | Dados pessoais de terceiros                              | Exposição de nome e telefone                  | Acesso autenticado; ponto crítico (LGPD) se houver evolução para SaaS                                   |
 
 ## 12. Critérios de aceite do MVP
@@ -191,17 +211,19 @@ São possibilidades, não compromissos:
 4. Os estados de envio são atualizados conforme os webhooks.
 5. O usuário consegue marcar a cobrança como paga, cancelar, editar antes do envio e reenviar após falha.
 6. Mensagens de texto enviadas por contatos aparecem na caixa de entrada. Mídias aparecem como indicação do tipo recebido.
+7. Uma cobrança com canal e-mail é enviada no horário fixo escolhido, chega na caixa de entrada do contato (não no spam) e tem o estado Enviada ou Falhou.
 
 ## 13. Decisões técnicas
 
-| Tema              | Decisão                                                                       |
-| ----------------- | ----------------------------------------------------------------------------- |
-| Backend           | Laravel                                                                       |
-| Frontend          | Inertia.js + Vue                                                              |
-| Componentes de UI | PrimeVue, com tema derivado dos tokens do `docs/styleguide.md` (sem Tailwind) |
-| Hospedagem        | Laravel Cloud                                                                 |
-| Banco de dados    | Postgres: Neon em produção e Postgres local em desenvolvimento                |
-| Agendamento       | Agendador nativo do Laravel Cloud, com hibernação desligada                   |
+| Tema              | Decisão                                                                                                      |
+| ----------------- | ------------------------------------------------------------------------------------------------------------ |
+| Backend           | Laravel                                                                                                      |
+| Frontend          | Inertia.js + Vue                                                                                             |
+| Componentes de UI | PrimeVue 5 (Community License gratuita), com tema derivado dos tokens do `docs/styleguide.md` (sem Tailwind) |
+| E-mail            | Mailable do Laravel com template Blade e provedor transacional                                               |
+| Hospedagem        | Laravel Cloud                                                                                                |
+| Banco de dados    | Postgres: Neon em produção e Postgres local em desenvolvimento                                               |
+| Agendamento       | Agendador nativo do Laravel Cloud, com hibernação desligada                                                  |
 
 - **Diretrizes de interface** (cores de estado, componentes, tom e formatos): definidas durante a implementação, não em documento prévio.
 
