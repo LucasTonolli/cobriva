@@ -2,6 +2,7 @@
 import Ban from '@primeicons/vue/ban';
 import Check from '@primeicons/vue/check';
 import Copy from '@primeicons/vue/copy';
+import ExternalLink from '@primeicons/vue/external-link';
 import Pencil from '@primeicons/vue/pencil';
 import { Head, Link, router } from '@inertiajs/vue3';
 import Button from 'primevue/button';
@@ -9,6 +10,7 @@ import Textarea from 'primevue/textarea';
 import { useConfirm } from 'primevue/useconfirm';
 import { useToast } from 'primevue/usetoast';
 import ChargeController from '@/actions/App/Http/Controllers/ChargeController';
+import PublicChargeController from '@/actions/App/Http/Controllers/PublicChargeController';
 import ChargeStatusTag from '@/components/ChargeStatusTag.vue';
 import PageHeader from '@/components/PageHeader.vue';
 import SectionHeader from '@/components/SectionHeader.vue';
@@ -86,7 +88,23 @@ const confirmCancel = (): void => {
         <PageHeader :title="charge.description" />
 
         <div class="charge__actions">
-            <Link :href="ChargeController.index()">Voltar para a lista</Link>
+            <div class="charge__links">
+                <Link :href="ChargeController.index()"
+                    >Voltar para a lista</Link
+                >
+                <a
+                    :href="PublicChargeController.url(charge.public_token)"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                >
+                    <ExternalLink
+                        aria-hidden="true"
+                        class="charge__link-icon"
+                    />
+                    Ver página pública
+                    <span class="visually-hidden">(abre em nova aba)</span>
+                </a>
+            </div>
             <div class="charge__buttons">
                 <Button
                     v-if="charge.can_edit"
@@ -225,6 +243,19 @@ const confirmCancel = (): void => {
     gap: var(--cobriva-space-4);
     max-width: 48rem;
     margin-bottom: var(--cobriva-space-4);
+}
+
+.charge__links {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--cobriva-space-4);
+}
+
+.charge__link-icon {
+    width: 0.875rem;
+    height: 0.875rem;
+    vertical-align: -0.125rem;
 }
 
 .charge__buttons {

@@ -2,9 +2,16 @@
 
 use App\Http\Controllers\ChargeController;
 use App\Http\Controllers\ContactController;
+use App\Http\Controllers\PublicChargeController;
+use App\Http\Middleware\PreventIndexing;
 use Illuminate\Support\Facades\Route;
 
 Route::redirect('/', '/charges')->name('home');
+
+// Public page of a charge, the only interface route outside the login (RN18, RN19).
+Route::get('c/{token}', PublicChargeController::class)
+    ->middleware([PreventIndexing::class, 'throttle:public-charge'])
+    ->name('public-charges.show');
 
 Route::middleware('auth')->group(function () {
     Route::resource('charges', ChargeController::class)->except(['destroy']);
