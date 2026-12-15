@@ -25,6 +25,7 @@ test('the public token does not change when the charge is edited', function () {
     $this->actingAs(User::factory()->create())
         ->put(route('charges.update', $charge), [
             'contact_id' => $charge->contact_id,
+            'channel' => 'whatsapp',
             'amount_cents' => 5000,
             'description' => 'Outra descrição',
             'due_date' => '2027-03-20',

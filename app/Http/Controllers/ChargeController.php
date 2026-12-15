@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\ChargeChannel;
 use App\Enums\ChargeSendStatus;
 use App\Enums\ChargeStatus;
 use App\Enums\PixKeyType;
@@ -188,7 +189,9 @@ class ChargeController extends Controller
      * The default key is reported apart from the receiver, because a charge with
      * a specific key needs only the receiver name and city (RN20).
      *
-     * @return array{contacts: list<array{id: int, name: string}>, sendSlots: list<string>, isReceiverConfigured: bool, hasDefaultPixKey: bool, pixKeyTypes: list<array{value: string, label: string}>}
+     * Contacts report whether they have an e-mail, which the e-mail channel needs (RN16).
+     *
+     * @return array{contacts: list<array{id: int, name: string, has_email: bool}>, channels: list<array{value: string, label: string}>, sendSlots: list<string>, isReceiverConfigured: bool, hasDefaultPixKey: bool, pixKeyTypes: list<array{value: string, label: string}>}
      */
     private function formOptions(): array
     {
@@ -198,9 +201,14 @@ class ChargeController extends Controller
             'contacts' => array_values(Contact::query()
                 ->orderBy('name')
                 ->orderBy('id')
-                ->get(['id', 'name'])
-                ->map(fn (Contact $contact): array => ['id' => $contact->id, 'name' => $contact->name])
+                ->get(['id', 'name', 'email'])
+                ->map(fn (Contact $contact): array => [
+                    'id' => $contact->id,
+                    'name' => $contact->name,
+                    'has_email' => filled($contact->email),
+                ])
                 ->all()),
+            'channels' => ChargeChannel::options(),
             'sendSlots' => $settings->send_slots,
             'isReceiverConfigured' => filled($settings->pix_receiver_name) && filled($settings->pix_receiver_city),
             'hasDefaultPixKey' => filled($settings->pix_key),
@@ -225,6 +233,7 @@ class ChargeController extends Controller
                 'name' => $charge->contact->name,
                 'is_deleted' => $charge->contact->trashed(),
             ],
+            'channel' => ['value' => $charge->channel->value, 'label' => $charge->channel->label()],
             'amount_cents' => $charge->amount_cents,
             'description' => $charge->description,
             'due_date' => $charge->due_date->toDateString(),

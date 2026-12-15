@@ -115,4 +115,19 @@ return [
         'name' => env('MAIL_FROM_NAME', env('APP_NAME', 'Laravel')),
     ],
 
+    /*
+    |--------------------------------------------------------------------------
+    | Reply-To of the Charge E-mails
+    |--------------------------------------------------------------------------
+    |
+    | Replies to a charge e-mail go to the user's personal address. They do
+    | not appear in the Cobriva inbox (project §5.8).
+    |
+    */
+
+    'charge_reply_to' => [
+        'address' => env('MAIL_REPLY_TO_ADDRESS'),
+        'name' => env('MAIL_REPLY_TO_NAME'),
+    ],
+
 ];

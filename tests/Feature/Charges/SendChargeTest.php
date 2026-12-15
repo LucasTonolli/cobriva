@@ -1,7 +1,9 @@
 <?php
 
+use App\Enums\ChargeChannel;
 use App\Enums\ChargeDispatchStatus;
 use App\Jobs\SendCharge;
+use App\Mail\ChargeMail;
 use App\Models\Charge;
 use App\Models\ChargeDispatch;
 use App\Models\Contact;
@@ -13,6 +15,10 @@ use App\Support\WhatsApp\WhatsAppGateway;
 use Illuminate\Console\Scheduling\Event;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Mail;
+use Symfony\Component\Mailer\Exception\TransportException;
+use Symfony\Component\Mailer\SentMessage;
+use Symfony\Component\Mailer\Transport\AbstractTransport;
 
 function sendingGateway(): FakeWhatsAppGateway
 {
@@ -255,4 +261,86 @@ test('the send runs hourly from 09:00 to 18:00 in São Paulo', function () {
         ->and($events->first()->expression)->toBe('0 9-18 * * *')
         ->and($events->first()->timezone)->toBe('America/Sao_Paulo')
         ->and($events->first()->withoutOverlapping)->toBeTrue();
+});
+
+test('an e-mail charge is sent at its slot to the contact, without a WhatsApp template', function () {
+    $this->travelTo(Carbon::parse('2027-03-15 12:00', 'UTC'));
+    Mail::fake();
+    $contact = Contact::factory()->create(['email' => 'maria@example.com']);
+    $charge = chargeScheduledAt(attributes: ['contact_id' => $contact->id, 'channel' => ChargeChannel::Email]);
+
+    $this->artisan('charges:send-due');
+
+    Mail::assertSent(ChargeMail::class, fn (ChargeMail $mail) => $mail->hasTo('maria@example.com') && $mail->charge->is($charge));
+    sendingGateway()->assertNothingSent();
+    $dispatch = $charge->dispatches()->sole();
+    expect($dispatch->channel)->toBe(ChargeChannel::Email)
+        ->and($dispatch->status)->toBe(ChargeDispatchStatus::Sent)
+        ->and($dispatch->message_template_id)->toBeNull()
+        ->and($dispatch->wamid)->toBeNull()
+        ->and($dispatch->sent_at)->not->toBeNull();
+});
+
+test('a WhatsApp attempt records its channel', function () {
+    $this->travelTo(Carbon::parse('2027-03-15 12:00', 'UTC'));
+    MessageTemplate::factory()->active()->create();
+    $charge = chargeScheduledAt();
+
+    $this->artisan('charges:send-due');
+
+    expect($charge->dispatches()->sole()->channel)->toBe(ChargeChannel::WhatsApp);
+});
+
+test('an e-mail charge fails when the contact no longer has an e-mail', function () {
+    $this->travelTo(Carbon::parse('2027-03-15 12:00', 'UTC'));
+    Mail::fake();
+    $charge = chargeScheduledAt(attributes: ['channel' => ChargeChannel::Email]);
+    $charge->contact->update(['email' => null]);
+
+    $this->artisan('charges:send-due');
+
+    Mail::assertNothingSent();
+    $dispatch = $charge->dispatches()->sole();
+    expect($dispatch->status)->toBe(ChargeDispatchStatus::Failed)
+        ->and($dispatch->error_code)->toBe(SendCharge::CONTACT_WITHOUT_EMAIL)
+        ->and($dispatch->error_message)->toBe('O contato não tem e-mail.');
+});
+
+test('an e-mail refused by the provider fails at once', function () {
+    $this->travelTo(Carbon::parse('2027-03-15 12:00', 'UTC'));
+    Mail::extend('refusing', fn () => new class extends AbstractTransport
+    {
+        protected function doSend(SentMessage $message): void
+        {
+            throw new TransportException('Mailbox unavailable.');
+        }
+
+        public function __toString(): string
+        {
+            return 'refusing://';
+        }
+    });
+    config(['mail.mailers.refusing' => ['transport' => 'refusing'], 'mail.default' => 'refusing']);
+    $charge = chargeScheduledAt(attributes: ['channel' => ChargeChannel::Email]);
+    $job = (new SendCharge($charge))->withFakeQueueInteractions();
+
+    $job->handle(sendingGateway());
+
+    $job->assertNotReleased();
+    $dispatch = $charge->dispatches()->sole();
+    expect($dispatch->status)->toBe(ChargeDispatchStatus::Failed)
+        ->and($dispatch->error_code)->toBe(SendCharge::MAIL_ERROR)
+        ->and($dispatch->error_message)->toBe('Mailbox unavailable.');
+});
+
+test('a failed e-mail is sent again as a new e-mail attempt', function () {
+    Mail::fake();
+    $charge = Charge::factory()->email()->create();
+    $failed = ChargeDispatch::factory()->for($charge)->email()->failed()->create();
+
+    dispatch_sync(new SendCharge($charge, $failed->id));
+
+    Mail::assertSentCount(1);
+    expect($charge->latestDispatch()->first()?->status)->toBe(ChargeDispatchStatus::Sent)
+        ->and($charge->latestDispatch()->first()?->channel)->toBe(ChargeChannel::Email);
 });

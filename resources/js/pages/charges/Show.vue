@@ -180,6 +180,10 @@ const confirmCancel = (): void => {
                         </dd>
                     </div>
                     <div>
+                        <dt>Canal</dt>
+                        <dd>{{ charge.channel.label }}</dd>
+                    </div>
+                    <div>
                         <dt>Valor</dt>
                         <dd class="tabular-nums">
                             {{ formatMoney(charge.amount_cents) }}

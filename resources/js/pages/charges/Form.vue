@@ -7,6 +7,7 @@ import InputNumber from 'primevue/inputnumber';
 import InputText from 'primevue/inputtext';
 import Message from 'primevue/message';
 import Select from 'primevue/select';
+import SelectButton from 'primevue/selectbutton';
 import ToggleSwitch from 'primevue/toggleswitch';
 import { computed, watch } from 'vue';
 import ChargeController from '@/actions/App/Http/Controllers/ChargeController';
@@ -19,11 +20,12 @@ import { toPixKeyInputValue } from '@/lib/pixKey';
 import type { PixKeyTypeOption } from '@/lib/pixKey';
 import { index as contactsIndex } from '@/routes/contacts';
 import { index as settingsIndex } from '@/routes/settings';
-import type { Charge } from '@/types/charge';
+import type { Charge, ChargeChannel, Option } from '@/types/charge';
 
 const props = defineProps<{
     charge: Charge | null;
-    contacts: { id: number; name: string }[];
+    contacts: { id: number; name: string; has_email: boolean }[];
+    channels: Option<ChargeChannel>[];
     sendSlots: string[];
     isReceiverConfigured: boolean;
     hasDefaultPixKey: boolean;
@@ -42,6 +44,7 @@ const form = useForm({
     contact_id: isContactListed(props.charge?.contact.id)
         ? (props.charge?.contact.id ?? null)
         : null,
+    channel: props.charge?.channel.value ?? ('whatsapp' as ChargeChannel),
     amount: props.charge ? props.charge.amount_cents / 100 : null,
     description: props.charge?.description ?? '',
     due_date: props.charge ? fromDateString(props.charge.due_date) : null,
@@ -65,6 +68,27 @@ const isPixMissing = computed(
         !props.isReceiverConfigured ||
         (!form.use_specific_pix_key && !props.hasDefaultPixKey),
 );
+
+const selectedContact = computed(() =>
+    props.contacts.find((contact) => contact.id === form.contact_id),
+);
+
+/**
+ * The e-mail channel is offered only when the contact has an e-mail (RN16).
+ */
+const channelOptions = computed(() =>
+    props.channels.filter(
+        (channel) =>
+            channel.value !== 'email' ||
+            selectedContact.value?.has_email === true,
+    ),
+);
+
+watch(channelOptions, (options) => {
+    if (!options.some((option) => option.value === form.channel)) {
+        form.channel = 'whatsapp';
+    }
+});
 
 /**
  * The form suggests the due date as the send date, while it is still empty.
@@ -91,6 +115,7 @@ const cancelHref = computed(() =>
 const submit = (): void => {
     form.transform((data) => ({
         contact_id: data.contact_id,
+        channel: data.channel,
         // The input works in reais; the server receives integer cents.
         amount_cents:
             data.amount === null ? null : Math.round(data.amount * 100),
@@ -154,6 +179,29 @@ const submit = (): void => {
                         :invalid="Boolean(errors.contact_id)"
                     />
                     <InputError :message="errors.contact_id" />
+                </div>
+
+                <div class="field charge-form__wide">
+                    <label id="channel-label">Canal de envio</label>
+                    <div class="charge-form__channel">
+                        <SelectButton
+                            v-model="form.channel"
+                            :options="channelOptions"
+                            optionLabel="label"
+                            optionValue="value"
+                            :allowEmpty="false"
+                            ariaLabelledby="channel-label"
+                            :invalid="Boolean(errors.channel)"
+                        />
+                        <small
+                            v-if="selectedContact && !selectedContact.has_email"
+                            class="text-muted"
+                        >
+                            Para enviar por e-mail, cadastre um e-mail no
+                            contato.
+                        </small>
+                    </div>
+                    <InputError :message="errors.channel" />
                 </div>
 
                 <div class="field charge-form__wide">
@@ -325,6 +373,13 @@ const submit = (): void => {
     display: flex;
     flex-direction: column;
     gap: var(--cobriva-space-4);
+}
+
+.charge-form__channel {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--cobriva-space-3);
 }
 
 .charge-form__switch {

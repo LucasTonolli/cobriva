@@ -78,6 +78,8 @@ Variáveis do gateway WhatsApp (chave `whatsapp` em `config/services.php`):
 
 O `app_secret` e o `verify_token` entram com os webhooks (E8).
 
+O _Reply-To_ do e-mail de cobrança vem de `MAIL_REPLY_TO_ADDRESS` e `MAIL_REPLY_TO_NAME` (chave `charge_reply_to` em `config/mail.php`). Sem endereço, o e-mail sai sem _Reply-To_.
+
 ### `contacts`
 
 | Campo        | Tipo         | Observação                                                                                                                 |
@@ -211,7 +213,7 @@ Pontos de projeto:
 - **Erros:** falhas transitórias (timeout, 5xx, limite de taxa) têm um número pequeno de novas tentativas automáticas. Erros definitivos (4xx, template inválido) viram `falhou` na hora **[D9]**.
 - **Fila:** driver `database` no próprio Postgres, com o worker como processo de fundo no cluster do app **[D10]**.
 - **Horário:** o comando roda no minuto 0, das 09h às 18h no fuso de SP (cron `0 9-18 * * *`). A restrição fica no cron, que o Laravel Cloud lê para acordar o ambiente.
-- **Canal e-mail:** o mesmo comando e o mesmo job atendem os dois canais. No e-mail, o job verifica se o contato tem e-mail (RN16), envia o Mailable e registra `enviada` ou `falhou` conforme a resposta do provedor (RN17), sem webhooks. Templates de WhatsApp não são exigidos.
+- **Canal e-mail:** o mesmo comando e o mesmo job atendem os dois canais. No e-mail, o job verifica se o contato tem e-mail (RN16), envia o Mailable e registra `enviada` ou `falhou` conforme a resposta do provedor (RN17), sem webhooks. Templates de WhatsApp não são exigidos. Erros do provedor viram `falhou` na hora, sem novas tentativas automáticas (a D9 vale só para a Meta), e o usuário pode reenviar. O assunto é "Cobrança: {descrição}".
 
 ## 6. Fluxo: webhooks
 

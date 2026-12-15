@@ -280,5 +280,10 @@
     "There is no approved active template.": "Não há template ativo aprovado.",
     "Unexpected error.": "Erro inesperado.",
     "Only pending charges whose send failed can be sent again.": "Só cobranças pendentes com envio falho podem ser reenviadas.",
-    "Resend requested.": "Reenvio solicitado."
+    "Resend requested.": "Reenvio solicitado.",
+    "WhatsApp": "WhatsApp",
+    "channel": "canal",
+    "The contact has no e-mail.": "O contato não tem e-mail.",
+    "The contact has no e-mail. Choose WhatsApp or add an e-mail to the contact.": "O contato não tem e-mail. Escolha WhatsApp ou cadastre um e-mail no contato.",
+    "Charge: :description": "Cobrança: :description"
 }
