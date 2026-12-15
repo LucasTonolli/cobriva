@@ -66,6 +66,18 @@ Registro único **[D2]**.
 
 As credenciais da Meta (token, `phone_number_id`, `waba_id`, `app_secret`, `verify_token`) ficam em **variáveis de ambiente**, não no banco **[D3]**. O mesmo vale para a chave de licença do PrimeVue, as credenciais do provedor de e-mail e o endereço de _Reply-To_.
 
+Variáveis do gateway WhatsApp (chave `whatsapp` em `config/services.php`):
+
+| Variável                       | Uso                                                              |
+| ------------------------------ | ---------------------------------------------------------------- |
+| `WHATSAPP_DRIVER`              | `fake` (padrão, local e testes) ou `cloud` (Cloud API, produção) |
+| `WHATSAPP_GRAPH_VERSION`       | Versão fixada da Graph API (padrão `v27.0`)                      |
+| `WHATSAPP_ACCESS_TOKEN`        | Token de acesso                                                  |
+| `WHATSAPP_PHONE_NUMBER_ID`     | `phone_number_id` do número dedicado                             |
+| `WHATSAPP_BUSINESS_ACCOUNT_ID` | `waba_id`, usado na submissão de templates                       |
+
+O `app_secret` e o `verify_token` entram com os webhooks (E8).
+
 ### `contacts`
 
 | Campo        | Tipo         | Observação                                                                                                                 |
