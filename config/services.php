@@ -35,4 +35,16 @@ return [
         ],
     ],
 
+    'whatsapp' => [
+        // "fake" never calls Meta (local and tests); "cloud" uses the WhatsApp Cloud API (D3).
+        'driver' => env('WHATSAPP_DRIVER', 'fake'),
+        'base_url' => env('WHATSAPP_BASE_URL', 'https://graph.facebook.com'),
+        'graph_version' => env('WHATSAPP_GRAPH_VERSION', 'v27.0'),
+        'access_token' => env('WHATSAPP_ACCESS_TOKEN'),
+        'phone_number_id' => env('WHATSAPP_PHONE_NUMBER_ID'),
+        'business_account_id' => env('WHATSAPP_BUSINESS_ACCOUNT_ID'),
+        'language' => 'pt_BR',
+        'timeout' => (int) env('WHATSAPP_TIMEOUT', 10),
+    ],
+
 ];

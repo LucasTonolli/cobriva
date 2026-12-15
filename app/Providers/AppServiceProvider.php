@@ -2,6 +2,9 @@
 
 namespace App\Providers;
 
+use App\Support\WhatsApp\CloudApiWhatsAppGateway;
+use App\Support\WhatsApp\FakeWhatsAppGateway;
+use App\Support\WhatsApp\WhatsAppGateway;
 use Carbon\CarbonImmutable;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
@@ -10,6 +13,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Validation\Rules\Password;
+use InvalidArgumentException;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -18,7 +22,11 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        //
+        $this->app->singleton(WhatsAppGateway::class, fn (): WhatsAppGateway => match ($driver = config('services.whatsapp.driver')) {
+            'cloud' => new CloudApiWhatsAppGateway(config('services.whatsapp')),
+            'fake' => new FakeWhatsAppGateway,
+            default => throw new InvalidArgumentException("Unsupported WhatsApp driver [{$driver}]."),
+        });
     }
 
     /**
