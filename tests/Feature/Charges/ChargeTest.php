@@ -368,6 +368,7 @@ test('the charge page shows the Pix code without the contact phone or e-mail', f
         ->assertDontSee('+5511912345678')
         ->assertInertia(fn (Assert $page) => $page
             ->where('charge.pix_payload', $charge->pix_payload)
+            ->where('charge.public_url', route('public-charges.show', $charge->public_token))
             ->where('charge.contact.name', $contact->name),
         );
 });
@@ -380,7 +381,8 @@ test('the charges of a deleted contact are listed with the contact marked as del
         ->get(route('charges.index'))
         ->assertInertia(fn (Assert $page) => $page
             ->has('charges', 1)
-            ->where('charges.0.contact.is_deleted', true),
+            ->where('charges.0.contact.is_deleted', true)
+            ->where('charges.0.public_url', route('public-charges.show', $charge->public_token)),
         );
 });
 

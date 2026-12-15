@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import LinkIcon from '@primeicons/vue/link';
 import Plus from '@primeicons/vue/plus';
 import { Head, Link, router } from '@inertiajs/vue3';
 import Button from 'primevue/button';
@@ -10,6 +11,7 @@ import ChargeController from '@/actions/App/Http/Controllers/ChargeController';
 import ChargeStatusTag from '@/components/ChargeStatusTag.vue';
 import EmptyState from '@/components/EmptyState.vue';
 import PageHeader from '@/components/PageHeader.vue';
+import { useCopyWithToast } from '@/composables/useCopyWithToast';
 import { formatDate, formatMoney } from '@/lib/format';
 import type {
     Charge,
@@ -38,6 +40,11 @@ const selectedSendStatus = ref<ChargeSendStatus | null>(
 const isFiltered = computed(
     () => props.filters.status !== null || props.filters.send_status !== null,
 );
+
+const { copy } = useCopyWithToast();
+
+const copyLink = (charge: Charge): Promise<void> =>
+    copy(charge.public_url, 'Link da cobrança copiado.');
 
 const applyFilters = (): void => {
     const query: Record<string, string> = {};
@@ -162,6 +169,19 @@ const applyFilters = (): void => {
                         />
                     </template>
                 </Column>
+                <Column header="Ações" class="charges__actions-column">
+                    <template #body="{ data }">
+                        <Button
+                            type="button"
+                            variant="text"
+                            severity="secondary"
+                            :aria-label="`Copiar link da cobrança ${(data as Charge).description}`"
+                            @click="copyLink(data as Charge)"
+                        >
+                            <LinkIcon aria-hidden="true" />
+                        </Button>
+                    </template>
+                </Column>
             </DataTable>
         </div>
     </div>
@@ -192,6 +212,12 @@ const applyFilters = (): void => {
 
 .charges__link {
     font-weight: 500;
+}
+
+:deep(.charges__actions-column) {
+    width: 1%;
+    text-align: right;
+    white-space: nowrap;
 }
 
 :deep(.charges__numeric) {

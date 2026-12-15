@@ -17,6 +17,7 @@ export type Charge = {
     send_status: Option<ChargeSendStatus> | null;
     paid_at: string | null;
     canceled_at: string | null;
+    public_url: string;
     can_edit: boolean;
     can_pay: boolean;
     can_cancel: boolean;
@@ -25,5 +26,4 @@ export type Charge = {
 export type ChargeWithPix = Charge & {
     pix_payload: string;
     txid: string;
-    public_token: string;
 };

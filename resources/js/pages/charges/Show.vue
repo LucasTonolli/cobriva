@@ -3,18 +3,17 @@ import Ban from '@primeicons/vue/ban';
 import Check from '@primeicons/vue/check';
 import Copy from '@primeicons/vue/copy';
 import ExternalLink from '@primeicons/vue/external-link';
+import LinkIcon from '@primeicons/vue/link';
 import Pencil from '@primeicons/vue/pencil';
 import { Head, Link, router } from '@inertiajs/vue3';
 import Button from 'primevue/button';
 import Textarea from 'primevue/textarea';
 import { useConfirm } from 'primevue/useconfirm';
-import { useToast } from 'primevue/usetoast';
 import ChargeController from '@/actions/App/Http/Controllers/ChargeController';
-import PublicChargeController from '@/actions/App/Http/Controllers/PublicChargeController';
 import ChargeStatusTag from '@/components/ChargeStatusTag.vue';
 import PageHeader from '@/components/PageHeader.vue';
 import SectionHeader from '@/components/SectionHeader.vue';
-import { copyToClipboard } from '@/lib/clipboard';
+import { useCopyWithToast } from '@/composables/useCopyWithToast';
 import { formatDate, formatDateTime, formatMoney } from '@/lib/format';
 import type { ChargeWithPix } from '@/types/charge';
 
@@ -23,26 +22,14 @@ const props = defineProps<{
 }>();
 
 const confirm = useConfirm();
-const toast = useToast();
 
-const copyPix = async (): Promise<void> => {
-    const isCopied = await copyToClipboard(props.charge.pix_payload);
+const { copy } = useCopyWithToast();
 
-    toast.add(
-        isCopied
-            ? {
-                  severity: 'success',
-                  summary: 'Código Pix copiado.',
-                  life: 3000,
-              }
-            : {
-                  severity: 'error',
-                  summary:
-                      'Não foi possível copiar. Selecione o código e copie manualmente.',
-                  life: 4000,
-              },
-    );
-};
+const copyPix = (): Promise<void> =>
+    copy(props.charge.pix_payload, 'Código Pix copiado.');
+
+const copyLink = (): Promise<void> =>
+    copy(props.charge.public_url, 'Link da cobrança copiado.');
 
 const confirmPay = (): void => {
     confirm.require({
@@ -93,7 +80,7 @@ const confirmCancel = (): void => {
                     >Voltar para a lista</Link
                 >
                 <a
-                    :href="PublicChargeController.url(charge.public_token)"
+                    :href="charge.public_url"
                     target="_blank"
                     rel="noopener noreferrer"
                 >
@@ -104,6 +91,15 @@ const confirmCancel = (): void => {
                     Ver página pública
                     <span class="visually-hidden">(abre em nova aba)</span>
                 </a>
+                <Button
+                    type="button"
+                    variant="link"
+                    class="charge__copy-link"
+                    @click="copyLink"
+                >
+                    <LinkIcon aria-hidden="true" />
+                    Copiar link
+                </Button>
             </div>
             <div class="charge__buttons">
                 <Button
@@ -250,6 +246,10 @@ const confirmCancel = (): void => {
     flex-wrap: wrap;
     align-items: center;
     gap: var(--cobriva-space-4);
+}
+
+.charge__copy-link {
+    padding: 0;
 }
 
 .charge__link-icon {

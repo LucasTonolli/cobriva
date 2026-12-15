@@ -81,7 +81,6 @@ class ChargeController extends Controller
                 ...$this->present($charge),
                 'pix_payload' => $charge->pix_payload,
                 'txid' => $charge->txid,
-                'public_token' => $charge->public_token,
             ],
         ]);
     }
@@ -214,6 +213,7 @@ class ChargeController extends Controller
             'send_status' => $sendStatus ? ['value' => $sendStatus->value, 'label' => $sendStatus->label()] : null,
             'paid_at' => $charge->paid_at?->toIso8601String(),
             'canceled_at' => $charge->canceled_at?->toIso8601String(),
+            'public_url' => route('public-charges.show', $charge->public_token),
             'can_edit' => $charge->isEditable(),
             'can_pay' => $charge->isPending(),
             'can_cancel' => $charge->isPending(),
