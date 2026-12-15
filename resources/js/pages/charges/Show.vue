@@ -7,6 +7,7 @@ import LinkIcon from '@primeicons/vue/link';
 import Pencil from '@primeicons/vue/pencil';
 import { Head, Link, router } from '@inertiajs/vue3';
 import Button from 'primevue/button';
+import Tag from 'primevue/tag';
 import Textarea from 'primevue/textarea';
 import { useConfirm } from 'primevue/useconfirm';
 import ChargeController from '@/actions/App/Http/Controllers/ChargeController';
@@ -178,6 +179,19 @@ const confirmCancel = (): void => {
                             <ChargeStatusTag :status="charge.send_status" />
                         </dd>
                     </div>
+                    <div class="charge__wide">
+                        <dt>Chave Pix</dt>
+                        <dd v-if="charge.pix_key" class="charge__pix-key">
+                            <Tag value="Chave específica" severity="warn" />
+                            <span>
+                                {{ charge.pix_key.type_label }}:
+                                <span class="charge__key">{{
+                                    charge.pix_key.key
+                                }}</span>
+                            </span>
+                        </dd>
+                        <dd v-else>Chave padrão das configurações</dd>
+                    </div>
                     <div v-if="charge.paid_at">
                         <dt>Paga em</dt>
                         <dd class="tabular-nums">
@@ -294,6 +308,18 @@ const confirmCancel = (): void => {
     font-weight: 500;
 }
 
+.charge__pix-key {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--cobriva-space-2);
+}
+
+.charge__key {
+    font-family: var(--cobriva-font-mono);
+    word-break: break-all;
+}
+
 .charge__pix {
     font-family: var(--cobriva-font-mono);
     word-break: break-all;
@@ -302,6 +328,10 @@ const confirmCancel = (): void => {
 @media (min-width: 40rem) {
     .charge__details {
         grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .charge__wide {
+        grid-column: 1 / -1;
     }
 }
 </style>

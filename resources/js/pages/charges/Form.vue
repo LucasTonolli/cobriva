@@ -7,11 +7,16 @@ import InputNumber from 'primevue/inputnumber';
 import InputText from 'primevue/inputtext';
 import Message from 'primevue/message';
 import Select from 'primevue/select';
+import ToggleSwitch from 'primevue/toggleswitch';
 import { computed, watch } from 'vue';
 import ChargeController from '@/actions/App/Http/Controllers/ChargeController';
 import InputError from '@/components/InputError.vue';
 import PageHeader from '@/components/PageHeader.vue';
+import PixKeyFields from '@/components/PixKeyFields.vue';
+import SectionHeader from '@/components/SectionHeader.vue';
 import { fromDateString, toDateString } from '@/lib/format';
+import { toPixKeyInputValue } from '@/lib/pixKey';
+import type { PixKeyTypeOption } from '@/lib/pixKey';
 import { index as contactsIndex } from '@/routes/contacts';
 import { index as settingsIndex } from '@/routes/settings';
 import type { Charge } from '@/types/charge';
@@ -20,7 +25,9 @@ const props = defineProps<{
     charge: Charge | null;
     contacts: { id: number; name: string }[];
     sendSlots: string[];
-    isPixConfigured: boolean;
+    isReceiverConfigured: boolean;
+    hasDefaultPixKey: boolean;
+    pixKeyTypes: PixKeyTypeOption[];
 }>();
 
 const isEditing = computed(() => props.charge !== null);
@@ -42,7 +49,22 @@ const form = useForm({
     send_slot: props.sendSlots.includes(props.charge?.send_slot ?? '')
         ? (props.charge?.send_slot ?? null)
         : null,
+    use_specific_pix_key: Boolean(props.charge?.pix_key),
+    pix_key_type: props.charge?.pix_key?.type ?? null,
+    pix_key: toPixKeyInputValue(
+        props.charge?.pix_key?.type ?? null,
+        props.charge?.pix_key?.key ?? null,
+    ),
 });
+
+/**
+ * The default key is needed only when the charge does not use its own (RN20).
+ */
+const isPixMissing = computed(
+    () =>
+        !props.isReceiverConfigured ||
+        (!form.use_specific_pix_key && !props.hasDefaultPixKey),
+);
 
 /**
  * The form suggests the due date as the send date, while it is still empty.
@@ -76,6 +98,9 @@ const submit = (): void => {
         due_date: data.due_date ? toDateString(data.due_date) : null,
         send_date: data.send_date ? toDateString(data.send_date) : null,
         send_slot: data.send_slot,
+        use_specific_pix_key: data.use_specific_pix_key,
+        pix_key_type: data.use_specific_pix_key ? data.pix_key_type : null,
+        pix_key: data.use_specific_pix_key ? data.pix_key : null,
     }));
 
     form.submit(
@@ -91,11 +116,11 @@ const submit = (): void => {
         <Head :title="title" />
         <PageHeader
             :title="title"
-            description="O código Pix é gerado com os dados do recebedor nas configurações."
+            description="O código Pix é gerado com o nome e a cidade do recebedor nas configurações, e com a chave padrão ou uma chave específica."
         />
 
         <div class="charge-form__notices">
-            <Message v-if="!isPixConfigured" severity="warn">
+            <Message v-if="isPixMissing" severity="warn">
                 Configure o recebedor Pix antes de salvar cobranças.
                 <Link :href="settingsIndex()">Ir para as configurações</Link>
             </Message>
@@ -201,6 +226,45 @@ const submit = (): void => {
                 </div>
             </div>
 
+            <section class="charge-form__section">
+                <SectionHeader
+                    title="Chave Pix"
+                    description="Por padrão, a cobrança usa a chave das configurações."
+                />
+                <div class="charge-form__panel charge-form__fields">
+                    <div class="field charge-form__wide">
+                        <div class="charge-form__switch">
+                            <ToggleSwitch
+                                v-model="form.use_specific_pix_key"
+                                inputId="use_specific_pix_key"
+                            />
+                            <label for="use_specific_pix_key">
+                                Usar uma chave específica nesta cobrança
+                            </label>
+                        </div>
+                    </div>
+
+                    <template v-if="form.use_specific_pix_key">
+                        <Message severity="warn" class="charge-form__wide">
+                            Use só uma chave sua: o nome e a cidade do recebedor
+                            continuam vindo das configurações. Confira a chave
+                            antes de salvar.
+                        </Message>
+                        <PixKeyFields
+                            v-model:type="form.pix_key_type"
+                            v-model:pixKey="form.pix_key"
+                            :types="pixKeyTypes"
+                            :typeError="errors.pix_key_type"
+                            :keyError="errors.pix_key"
+                            idPrefix="specific_pix_key"
+                            @typeChange="
+                                form.clearErrors('pix_key_type', 'pix_key')
+                            "
+                        />
+                    </template>
+                </div>
+            </section>
+
             <div class="charge-form__actions">
                 <Button
                     asChild
@@ -255,6 +319,18 @@ const submit = (): void => {
 .charge-form__fields {
     display: grid;
     gap: var(--cobriva-space-5) var(--cobriva-space-4);
+}
+
+.charge-form__section {
+    display: flex;
+    flex-direction: column;
+    gap: var(--cobriva-space-4);
+}
+
+.charge-form__switch {
+    display: flex;
+    align-items: center;
+    gap: var(--cobriva-space-3);
 }
 
 .charge-form__actions {
