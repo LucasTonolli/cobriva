@@ -1,7 +1,7 @@
 # Cobriva — Plano de Implementação
 
-> Versão 1.1 · 14/12/2026 · Status: **aprovado**
-> Baseado em `docs/project.md` v1.9 e `docs/architecture.md` v1.4.
+> Versão 1.2 · 15/12/2026 · Status: **aprovado**
+> Baseado em `docs/project.md` v1.10 e `docs/architecture.md` v1.4.
 
 ## 1. Princípios
 
@@ -29,6 +29,8 @@ flowchart LR
     E7 --> E8
     E6 --> E8
     E8 --> E9[E9 Caixa de entrada]
+    E8 --> E81[E8.1 Log de webhooks]
+    E81 --> E10
     E2 --> E9
     E9 --> E10[E10 Validação real e go-live]
     E4 --> E41[E4.1 Página pública]
@@ -198,6 +200,19 @@ E1, E2, E3 e E5 podem andar em paralelo depois da E0. **V1** é uma tarefa manua
 - Limpeza periódica de `webhook_events` (D6).
 
 **Pronto quando:** testes com _fixtures_ de payloads reais da Meta cobrem assinatura válida e inválida, status fora de ordem, duplicados, aprovação, rejeição, pausa e reclassificação de template.
+
+### E8.1 — Log de webhooks
+
+Tela somente leitura do `webhook_events` (D6), para depurar os webhooks reais na E10. Fora da especificação original e incluída por decisão sua em 15/12/2026.
+
+- Página autenticada em `/settings/webhooks`, com acesso pela área de configurações.
+- Lista dos eventos guardados (últimos 30 dias, conforme a retenção da E8), mais recentes primeiro, com paginação: recebimento (dd/mm/aaaa hh:mm, no fuso de SP), tipo e situação (processado, pendente ou com erro).
+- Filtro pela situação.
+- Detalhe do evento com o payload JSON formatado e a mensagem de erro, quando houver.
+- Sem ações: nada de reprocessar, editar ou apagar. O reprocessamento de eventos com erro fica como evolução, se fizer falta na E10.
+- Os payloads trazem telefones de contatos (e, a partir da E9, o texto das mensagens). Por isso, a tela fica só atrás do login e nunca aparece fora dele.
+
+**Pronto quando:** há testes de acesso só com login, da lista (ordem e paginação), do filtro por situação e do detalhe com payload e erro.
 
 ### E9 — Caixa de entrada
 
