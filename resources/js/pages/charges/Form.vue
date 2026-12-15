@@ -1,0 +1,275 @@
+<script setup lang="ts">
+import Spinner from '@primeicons/vue/spinner';
+import { Head, Link, useForm } from '@inertiajs/vue3';
+import Button from 'primevue/button';
+import DatePicker from 'primevue/datepicker';
+import InputNumber from 'primevue/inputnumber';
+import InputText from 'primevue/inputtext';
+import Message from 'primevue/message';
+import Select from 'primevue/select';
+import { computed, watch } from 'vue';
+import ChargeController from '@/actions/App/Http/Controllers/ChargeController';
+import InputError from '@/components/InputError.vue';
+import PageHeader from '@/components/PageHeader.vue';
+import { fromDateString, toDateString } from '@/lib/format';
+import { index as contactsIndex } from '@/routes/contacts';
+import { index as settingsIndex } from '@/routes/settings';
+import type { Charge } from '@/types/charge';
+
+const props = defineProps<{
+    charge: Charge | null;
+    contacts: { id: number; name: string }[];
+    sendSlots: string[];
+    isPixConfigured: boolean;
+}>();
+
+const isEditing = computed(() => props.charge !== null);
+const title = computed(() =>
+    isEditing.value ? 'Editar cobrança' : 'Nova cobrança',
+);
+
+const isContactListed = (id: number | undefined): boolean =>
+    props.contacts.some((contact) => contact.id === id);
+
+const form = useForm({
+    contact_id: isContactListed(props.charge?.contact.id)
+        ? (props.charge?.contact.id ?? null)
+        : null,
+    amount: props.charge ? props.charge.amount_cents / 100 : null,
+    description: props.charge?.description ?? '',
+    due_date: props.charge ? fromDateString(props.charge.due_date) : null,
+    send_date: props.charge ? fromDateString(props.charge.send_date) : null,
+    send_slot: props.sendSlots.includes(props.charge?.send_slot ?? '')
+        ? (props.charge?.send_slot ?? null)
+        : null,
+});
+
+/**
+ * The form suggests the due date as the send date, while it is still empty.
+ */
+watch(
+    () => form.due_date,
+    (dueDate) => {
+        if (dueDate && !form.send_date) {
+            form.send_date = dueDate;
+        }
+    },
+);
+
+const errors = computed(
+    () => form.errors as Record<string, string | undefined>,
+);
+
+const cancelHref = computed(() =>
+    props.charge
+        ? ChargeController.show(props.charge.id)
+        : ChargeController.index(),
+);
+
+const submit = (): void => {
+    form.transform((data) => ({
+        contact_id: data.contact_id,
+        // The input works in reais; the server receives integer cents.
+        amount_cents:
+            data.amount === null ? null : Math.round(data.amount * 100),
+        description: data.description,
+        due_date: data.due_date ? toDateString(data.due_date) : null,
+        send_date: data.send_date ? toDateString(data.send_date) : null,
+        send_slot: data.send_slot,
+    }));
+
+    form.submit(
+        props.charge
+            ? ChargeController.update(props.charge.id)
+            : ChargeController.store(),
+    );
+};
+</script>
+
+<template>
+    <div>
+        <Head :title="title" />
+        <PageHeader
+            :title="title"
+            description="O código Pix é gerado com os dados do recebedor nas configurações."
+        />
+
+        <div class="charge-form__notices">
+            <Message v-if="!isPixConfigured" severity="warn">
+                Configure o recebedor Pix antes de salvar cobranças.
+                <Link :href="settingsIndex()">Ir para as configurações</Link>
+            </Message>
+            <Message v-if="contacts.length === 0" severity="warn">
+                Nenhum contato ativo.
+                <Link :href="contactsIndex()">Cadastrar um contato</Link>
+            </Message>
+            <Message
+                v-if="charge && !isContactListed(charge.contact.id)"
+                severity="warn"
+            >
+                O contato {{ charge.contact.name }} foi excluído. Escolha outro
+                contato para salvar a cobrança.
+            </Message>
+            <InputError :message="errors.pix" />
+        </div>
+
+        <form class="charge-form" novalidate @submit.prevent="submit">
+            <div class="charge-form__panel charge-form__fields">
+                <div class="field charge-form__wide">
+                    <label id="contact_id-label">Contato</label>
+                    <Select
+                        v-model="form.contact_id"
+                        :options="contacts"
+                        optionLabel="name"
+                        optionValue="id"
+                        placeholder="Selecione o contato"
+                        filter
+                        fluid
+                        ariaLabelledby="contact_id-label"
+                        :invalid="Boolean(errors.contact_id)"
+                    />
+                    <InputError :message="errors.contact_id" />
+                </div>
+
+                <div class="field charge-form__wide">
+                    <label for="description">Descrição</label>
+                    <InputText
+                        id="description"
+                        v-model="form.description"
+                        fluid
+                        maxlength="255"
+                        autocomplete="off"
+                        :invalid="Boolean(errors.description)"
+                    />
+                    <InputError :message="errors.description" />
+                </div>
+
+                <div class="field">
+                    <label for="amount">Valor</label>
+                    <InputNumber
+                        v-model="form.amount"
+                        inputId="amount"
+                        mode="currency"
+                        currency="BRL"
+                        locale="pt-BR"
+                        :min="0"
+                        fluid
+                        :invalid="Boolean(errors.amount_cents)"
+                    />
+                    <InputError :message="errors.amount_cents" />
+                </div>
+
+                <div class="field">
+                    <label for="due_date">Vencimento</label>
+                    <DatePicker
+                        v-model="form.due_date"
+                        inputId="due_date"
+                        dateFormat="dd/mm/yy"
+                        placeholder="dd/mm/aaaa"
+                        showIcon
+                        fluid
+                        :invalid="Boolean(errors.due_date)"
+                    />
+                    <InputError :message="errors.due_date" />
+                </div>
+
+                <div class="field">
+                    <label for="send_date">Data de envio</label>
+                    <DatePicker
+                        v-model="form.send_date"
+                        inputId="send_date"
+                        dateFormat="dd/mm/yy"
+                        placeholder="dd/mm/aaaa"
+                        showIcon
+                        fluid
+                        :invalid="Boolean(errors.send_date)"
+                    />
+                    <InputError :message="errors.send_date" />
+                </div>
+
+                <div class="field">
+                    <label id="send_slot-label">Horário de envio</label>
+                    <Select
+                        v-model="form.send_slot"
+                        :options="sendSlots"
+                        placeholder="Selecione o horário"
+                        fluid
+                        ariaLabelledby="send_slot-label"
+                        :invalid="Boolean(errors.send_slot)"
+                    />
+                    <InputError :message="errors.send_slot" />
+                </div>
+            </div>
+
+            <div class="charge-form__actions">
+                <Button
+                    asChild
+                    variant="outlined"
+                    severity="secondary"
+                    v-slot="slotProps"
+                >
+                    <Link :href="cancelHref" :class="slotProps.class">
+                        Voltar
+                    </Link>
+                </Button>
+                <Button type="submit" :disabled="form.processing">
+                    <Spinner
+                        v-if="form.processing"
+                        class="icon-spin"
+                        aria-hidden="true"
+                    />
+                    Salvar cobrança
+                </Button>
+            </div>
+        </form>
+    </div>
+</template>
+
+<style scoped>
+.charge-form {
+    display: flex;
+    flex-direction: column;
+    gap: var(--cobriva-space-6);
+    max-width: 48rem;
+}
+
+.charge-form__notices {
+    display: flex;
+    flex-direction: column;
+    gap: var(--cobriva-space-2);
+    max-width: 48rem;
+    margin-bottom: var(--cobriva-space-4);
+}
+
+.charge-form__notices:empty {
+    display: none;
+}
+
+.charge-form__panel {
+    padding: var(--cobriva-space-6);
+    border: 1px solid var(--cobriva-border);
+    border-radius: var(--cobriva-radius-lg);
+    background: var(--cobriva-surface);
+}
+
+.charge-form__fields {
+    display: grid;
+    gap: var(--cobriva-space-5) var(--cobriva-space-4);
+}
+
+.charge-form__actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: var(--cobriva-space-2);
+}
+
+@media (min-width: 40rem) {
+    .charge-form__fields {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .charge-form__wide {
+        grid-column: 1 / -1;
+    }
+}
+</style>

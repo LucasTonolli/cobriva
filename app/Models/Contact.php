@@ -6,6 +6,7 @@ use Database\Factories\ContactFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Carbon;
 
@@ -25,6 +26,16 @@ class Contact extends Model
 {
     /** @use HasFactory<ContactFactory> */
     use HasFactory, SoftDeletes;
+
+    /**
+     * The charges of this contact (RN01).
+     *
+     * @return HasMany<Charge, $this>
+     */
+    public function charges(): HasMany
+    {
+        return $this->hasMany(Charge::class);
+    }
 
     /**
      * Determine whether another active contact uses this contact's phone.

@@ -1,6 +1,6 @@
 # Cobriva — Arquitetura
 
-> Versão 1.2 · 14/12/2026 · Status: **aprovada**
+> Versão 1.3 · 14/12/2026 · Status: **aprovada**
 > Baseado em `docs/project.md` v1.5. Os pontos marcados com **[D#]** estão detalhados na seção 10, com prós e contras.
 
 ## 1. Visão geral
@@ -128,9 +128,9 @@ Cada tentativa de envio gera um registro. O reenvio (RN08) cria uma nova tentati
 
 **Estado de envio exibido na cobrança** (derivado):
 
-- sem tentativa e cobrança não cancelada → **agendada**;
+- sem tentativa e cobrança pendente (inclusive vencida) → **agendada**;
 - com tentativas → status da tentativa mais recente;
-- cancelada antes do envio → sem estado de envio.
+- paga ou cancelada antes do envio → sem estado de envio (não será enviada).
 
 ### `inbound_messages`
 
