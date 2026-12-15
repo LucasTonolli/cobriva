@@ -4,7 +4,9 @@ import Cog from '@primeicons/vue/cog';
 import FileEdit from '@primeicons/vue/file-edit';
 import MoneyBill from '@primeicons/vue/money-bill';
 import Users from '@primeicons/vue/users';
-import { Link } from '@inertiajs/vue3';
+import { Link, usePage } from '@inertiajs/vue3';
+import Badge from 'primevue/badge';
+import { computed } from 'vue';
 import { useCurrentUrl } from '@/composables/useCurrentUrl';
 import { index as charges } from '@/routes/charges';
 import { index as contacts } from '@/routes/contacts';
@@ -17,13 +19,23 @@ defineEmits<{
     navigate: [];
 }>();
 
-const items: NavItem[] = [
+const page = usePage();
+
+const items = computed<NavItem[]>(() => [
     { title: 'Cobranças', href: charges(), icon: MoneyBill },
     { title: 'Contatos', href: contacts(), icon: Users },
     { title: 'Templates', href: templates(), icon: FileEdit },
-    { title: 'Caixa de entrada', href: inbox(), icon: Comments },
+    {
+        title: 'Caixa de entrada',
+        href: inbox(),
+        icon: Comments,
+        badge: page.props.inboxUnreadCount,
+    },
     { title: 'Configurações', href: settings(), icon: Cog },
-];
+]);
+
+const unreadLabel = (count: number): string =>
+    count === 1 ? '1 não lida' : `${count} não lidas`;
 
 const { isCurrentOrParentUrl } = useCurrentUrl();
 </script>
@@ -43,6 +55,16 @@ const { isCurrentOrParentUrl } = useCurrentUrl();
                 >
                     <component :is="item.icon" :size="16" aria-hidden="true" />
                     <span>{{ item.title }}</span>
+                    <template v-if="item.badge">
+                        <Badge
+                            :value="item.badge"
+                            class="app-nav__badge"
+                            aria-hidden="true"
+                        />
+                        <span class="visually-hidden">
+                            ({{ unreadLabel(item.badge) }})
+                        </span>
+                    </template>
                 </Link>
             </li>
         </ul>
@@ -68,6 +90,10 @@ const { isCurrentOrParentUrl } = useCurrentUrl();
     color: var(--cobriva-text-muted);
     font-weight: 500;
     text-decoration: none;
+}
+
+.app-nav__badge {
+    margin-left: auto;
 }
 
 .app-nav__link:hover {

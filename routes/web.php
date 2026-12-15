@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\ChargeController;
 use App\Http\Controllers\ContactController;
+use App\Http\Controllers\InboxController;
 use App\Http\Controllers\MessageTemplateController;
 use App\Http\Controllers\PublicChargeController;
 use App\Http\Controllers\WhatsAppWebhookController;
@@ -36,7 +37,13 @@ Route::middleware('auth')->group(function () {
     Route::post('templates/{template}/refresh-status', [MessageTemplateController::class, 'refreshStatus'])
         ->name('templates.refresh-status');
     Route::patch('templates/{template}/activate', [MessageTemplateController::class, 'activate'])->name('templates.activate');
-    Route::inertia('inbox', 'inbox/Index')->name('inbox.index');
+    Route::get('inbox', [InboxController::class, 'index'])->name('inbox.index');
+    Route::get('inbox/contacts/{contact}', [InboxController::class, 'contact'])
+        ->withTrashed()
+        ->name('inbox.contact');
+    Route::get('inbox/unregistered/{phone}', [InboxController::class, 'unregistered'])
+        ->whereNumber('phone')
+        ->name('inbox.unregistered');
 });
 
 require __DIR__.'/settings.php';

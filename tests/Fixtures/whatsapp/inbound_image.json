@@ -1,0 +1,42 @@
+{
+    "object": "whatsapp_business_account",
+    "entry": [
+        {
+            "id": "102290129340398",
+            "changes": [
+                {
+                    "value": {
+                        "messaging_product": "whatsapp",
+                        "metadata": {
+                            "display_phone_number": "551140028922",
+                            "phone_number_id": "106540352242922"
+                        },
+                        "contacts": [
+                            {
+                                "profile": {
+                                    "name": "Maria Silva"
+                                },
+                                "wa_id": "551191234567"
+                            }
+                        ],
+                        "messages": [
+                            {
+                                "from": "551191234567",
+                                "id": "wamid.HBgMNTUxMTkxMjM0NTY3FQIAEhggMkE5QjNGRDE0QzA3NUU3QjhEOEQ0NkU2QjE4RjFCNzAA",
+                                "timestamp": "1773576200",
+                                "type": "image",
+                                "image": {
+                                    "caption": "Comprovante do Pix",
+                                    "mime_type": "image/jpeg",
+                                    "sha256": "Mk3cD/9TzPq0lwmNjTJxxfF6CR0vvT1HaFS0Q5rS4zc=",
+                                    "id": "1003383421387256"
+                                }
+                            }
+                        ]
+                    },
+                    "field": "messages"
+                }
+            ]
+        }
+    ]
+}

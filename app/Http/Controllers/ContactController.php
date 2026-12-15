@@ -35,7 +35,7 @@ class ContactController extends Controller
      */
     public function store(ContactRequest $request): RedirectResponse
     {
-        Contact::create($request->validated());
+        Contact::create($request->validated())->claimInboundMessages();
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Contact created.')]);
 
@@ -48,6 +48,10 @@ class ContactController extends Controller
     public function update(ContactRequest $request, Contact $contact): RedirectResponse
     {
         $contact->update($request->validated());
+
+        if ($contact->wasChanged('phone')) {
+            $contact->claimInboundMessages();
+        }
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Contact updated.')]);
 
@@ -78,6 +82,7 @@ class ContactController extends Controller
         }
 
         $contact->restore();
+        $contact->claimInboundMessages();
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Contact restored.')]);
 

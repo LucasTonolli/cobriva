@@ -6,13 +6,13 @@ use App\Jobs\ProcessWebhookEvent;
 use App\Jobs\SendCharge;
 use App\Models\Charge;
 use App\Models\ChargeDispatch;
+use App\Models\InboundMessage;
 use App\Models\MessageTemplate;
 use App\Models\WebhookEvent;
 use Illuminate\Console\Scheduling\Event;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Queue;
-use Illuminate\Testing\TestResponse;
 
 /**
  * The wamid of the message in the status fixtures.
@@ -24,36 +24,12 @@ const FIXTURE_WAMID = 'wamid.HBgNNTUxMTkxMjM0NTY3OBUCABEYEjcxMTkyNUE5MTcwOTlBRUU
  */
 const FIXTURE_TEMPLATE_ID = '1689556908129832';
 
-const WEBHOOK_APP_SECRET = 'test-app-secret';
-
 beforeEach(function () {
     config([
         'services.whatsapp.app_secret' => WEBHOOK_APP_SECRET,
         'services.whatsapp.verify_token' => 'test-verify-token',
     ]);
 });
-
-/**
- * The raw body of a webhook fixture, modeled on Meta's documentation examples.
- */
-function webhookFixture(string $name): string
-{
-    return (string) file_get_contents(base_path("tests/Fixtures/whatsapp/{$name}.json"));
-}
-
-/**
- * Post a body to the webhook endpoint, signed with the given secret as Meta does.
- */
-function postWebhook(string $body, ?string $secret = WEBHOOK_APP_SECRET): TestResponse
-{
-    $headers = ['CONTENT_TYPE' => 'application/json'];
-
-    if ($secret !== null) {
-        $headers['HTTP_X_HUB_SIGNATURE_256'] = 'sha256='.hash_hmac('sha256', $body, $secret);
-    }
-
-    return test()->call('POST', route('webhooks.whatsapp.receive'), server: $headers, content: $body);
-}
 
 /**
  * The WhatsApp attempt whose message the status fixtures are about.
@@ -264,12 +240,13 @@ describe('templates', function () {
     });
 });
 
-test('a received message is recorded and left for the inbox', function () {
+test('a received message is recorded and goes to the inbox', function () {
     postWebhook(webhookFixture('inbound_text'))->assertOk();
 
     expect(WebhookEvent::query()->sole())
         ->type->toBe('messages')
-        ->processed_at->not->toBeNull();
+        ->processed_at->not->toBeNull()
+        ->and(InboundMessage::query()->count())->toBe(1);
 });
 
 test('an error while processing is recorded on the event', function () {
