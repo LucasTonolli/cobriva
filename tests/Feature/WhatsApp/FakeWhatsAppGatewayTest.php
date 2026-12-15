@@ -82,6 +82,14 @@ it('throws a permanent exception for an unknown template', function () {
     fakeGateway()->templateStatus('unknown');
 })->throws(WhatsAppException::class);
 
+it('reports unknown templates as approved when configured for local use', function () {
+    $status = (new FakeWhatsAppGateway(approvesUnknownTemplates: true))->templateStatus('fake-template-7');
+
+    expect($status->id)->toBe('fake-template-7')
+        ->and($status->status)->toBe('APPROVED')
+        ->and($status->category)->toBe('UTILITY');
+});
+
 it('throws the configured failure once, then works again', function () {
     $failure = WhatsAppException::transient('Timeout');
     fakeGateway()->failNextWith($failure);

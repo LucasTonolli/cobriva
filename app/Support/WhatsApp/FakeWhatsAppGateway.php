@@ -28,6 +28,13 @@ final class FakeWhatsAppGateway implements WhatsAppGateway
     /** @var list<WhatsAppException> */
     private array $pendingFailures = [];
 
+    /**
+     * @param  bool  $approvesUnknownTemplates  Report unknown templates as approved instead of failing.
+     *                                          Used locally, where each request gets a new fake and the
+     *                                          submitted templates are forgotten, to simulate Meta's approval.
+     */
+    public function __construct(private readonly bool $approvesUnknownTemplates = false) {}
+
     public function sendTemplate(TemplateMessage $message): SentMessage
     {
         $this->throwPendingFailure();
@@ -59,6 +66,10 @@ final class FakeWhatsAppGateway implements WhatsAppGateway
         $this->throwPendingFailure();
 
         $this->statusChecks[] = $templateId;
+
+        if (! isset($this->templateStatuses[$templateId]) && $this->approvesUnknownTemplates) {
+            return new TemplateStatus($templateId, 'APPROVED', 'UTILITY');
+        }
 
         return $this->templateStatuses[$templateId]
             ?? throw WhatsAppException::permanent("Template [{$templateId}] does not exist.", 400, 100);
