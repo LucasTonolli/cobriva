@@ -1,0 +1,235 @@
+<?php
+
+namespace App\Models;
+
+use App\Enums\ChargeFinancialStatus;
+use App\Enums\ChargeSendStatus;
+use App\Enums\ChargeStatus;
+use App\Support\PixPayload;
+use Database\Factories\ChargeFactory;
+use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Attributes\Scope;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Str;
+
+/**
+ * A one-off charge to a single contact (RN01), with its static Pix payload.
+ *
+ * @property int $id
+ * @property int $contact_id
+ * @property int $amount_cents
+ * @property string $description
+ * @property Carbon $due_date
+ * @property Carbon $send_date
+ * @property string $send_slot
+ * @property Carbon $scheduled_for
+ * @property ChargeFinancialStatus $financial_status
+ * @property Carbon|null $paid_at
+ * @property Carbon|null $canceled_at
+ * @property string $pix_payload
+ * @property string $txid
+ * @property Carbon|null $created_at
+ * @property Carbon|null $updated_at
+ * @property-read Contact $contact
+ */
+#[Fillable(['contact_id', 'amount_cents', 'description', 'due_date', 'send_date', 'send_slot'])]
+class Charge extends Model
+{
+    /** @use HasFactory<ChargeFactory> */
+    use HasFactory;
+
+    /**
+     * Length of the Pix txid (the BR Code limit).
+     */
+    public const int TXID_LENGTH = 25;
+
+    /**
+     * The model's default values for attributes.
+     *
+     * @var array<string, mixed>
+     */
+    protected $attributes = [
+        'financial_status' => ChargeFinancialStatus::Pending->value,
+    ];
+
+    /**
+     * Get the attributes that should be cast.
+     *
+     * @return array<string, string>
+     */
+    protected function casts(): array
+    {
+        return [
+            'amount_cents' => 'integer',
+            'due_date' => 'date:Y-m-d',
+            'send_date' => 'date:Y-m-d',
+            'scheduled_for' => 'datetime',
+            'financial_status' => ChargeFinancialStatus::class,
+            'paid_at' => 'datetime',
+            'canceled_at' => 'datetime',
+        ];
+    }
+
+    /**
+     * The contact charged, even if it was deleted later (D4).
+     *
+     * @return BelongsTo<Contact, $this>
+     */
+    public function contact(): BelongsTo
+    {
+        return $this->belongsTo(Contact::class)->withTrashed();
+    }
+
+    /**
+     * Get the financial status shown to the user, with "overdue" derived (RN03).
+     */
+    public function status(): ChargeStatus
+    {
+        return match ($this->financial_status) {
+            ChargeFinancialStatus::Paid => ChargeStatus::Paid,
+            ChargeFinancialStatus::Canceled => ChargeStatus::Canceled,
+            ChargeFinancialStatus::Pending => $this->due_date->toDateString() < self::today()
+                ? ChargeStatus::Overdue
+                : ChargeStatus::Pending,
+        };
+    }
+
+    /**
+     * Get the send status. A charge paid or canceled before any send attempt has none.
+     */
+    public function sendStatus(): ?ChargeSendStatus
+    {
+        return $this->isPending() ? ChargeSendStatus::Scheduled : null;
+    }
+
+    /**
+     * Determine whether the charge is pending (overdue included).
+     */
+    public function isPending(): bool
+    {
+        return $this->financial_status === ChargeFinancialStatus::Pending;
+    }
+
+    /**
+     * Determine whether the charge can still be edited (RN06).
+     */
+    public function isEditable(): bool
+    {
+        return $this->isPending();
+    }
+
+    /**
+     * Mark the charge as paid. Only pending charges can be paid.
+     */
+    public function markAsPaid(): void
+    {
+        $this->forceFill([
+            'financial_status' => ChargeFinancialStatus::Paid,
+            'paid_at' => now(),
+        ])->save();
+    }
+
+    /**
+     * Cancel the charge. Only pending charges can be canceled (RN07).
+     */
+    public function cancel(): void
+    {
+        $this->forceFill([
+            'financial_status' => ChargeFinancialStatus::Canceled,
+            'canceled_at' => now(),
+        ])->save();
+    }
+
+    /**
+     * Calculate when the charge is sent: send date and slot in the display
+     * timezone, stored in UTC (RN10, D1).
+     */
+    public function schedule(): void
+    {
+        $this->scheduled_for = self::scheduledAt($this->send_date->toDateString(), $this->send_slot);
+    }
+
+    /**
+     * Generate the static Pix payload with the current receiver settings,
+     * creating the txid on the first time.
+     */
+    public function refreshPix(Setting $settings): void
+    {
+        $this->txid = $this->getAttribute('txid') ?? self::generateTxid();
+
+        $this->pix_payload = PixPayload::generate(
+            (string) $settings->pix_key,
+            (string) $settings->pix_receiver_name,
+            (string) $settings->pix_receiver_city,
+            $this->amount_cents,
+            $this->txid,
+        );
+    }
+
+    /**
+     * Get the moment of a send date ("Y-m-d") and slot ("H:i") in the display timezone, in UTC.
+     */
+    public static function scheduledAt(string $sendDate, string $sendSlot): Carbon
+    {
+        return Carbon::createFromFormat('Y-m-d H:i', "{$sendDate} {$sendSlot}", self::displayTimezone())
+            ->utc();
+    }
+
+    /**
+     * Generate a random alphanumeric txid with the BR Code maximum length.
+     */
+    public static function generateTxid(): string
+    {
+        return Str::upper(Str::random(self::TXID_LENGTH));
+    }
+
+    /**
+     * Filter by the financial status shown to the user.
+     *
+     * @param  Builder<self>  $query
+     */
+    #[Scope]
+    protected function ofStatus(Builder $query, ChargeStatus $status): void
+    {
+        match ($status) {
+            ChargeStatus::Pending => $query
+                ->where('financial_status', ChargeFinancialStatus::Pending)
+                ->whereDate('due_date', '>=', self::today()),
+            ChargeStatus::Overdue => $query
+                ->where('financial_status', ChargeFinancialStatus::Pending)
+                ->whereDate('due_date', '<', self::today()),
+            ChargeStatus::Paid => $query->where('financial_status', ChargeFinancialStatus::Paid),
+            ChargeStatus::Canceled => $query->where('financial_status', ChargeFinancialStatus::Canceled),
+        };
+    }
+
+    /**
+     * Filter by the derived send status.
+     *
+     * @param  Builder<self>  $query
+     */
+    #[Scope]
+    protected function ofSendStatus(Builder $query, ChargeSendStatus $status): void
+    {
+        match ($status) {
+            ChargeSendStatus::Scheduled => $query->where('financial_status', ChargeFinancialStatus::Pending),
+        };
+    }
+
+    /**
+     * Today's date ("Y-m-d") in the display timezone.
+     */
+    private static function today(): string
+    {
+        return now(self::displayTimezone())->toDateString();
+    }
+
+    private static function displayTimezone(): string
+    {
+        return (string) config('app.display_timezone');
+    }
+}

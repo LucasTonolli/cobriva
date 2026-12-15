@@ -1,0 +1,221 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Enums\ChargeSendStatus;
+use App\Enums\ChargeStatus;
+use App\Http\Requests\Charges\ChargeRequest;
+use App\Models\Charge;
+use App\Models\Contact;
+use App\Models\Setting;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Inertia\Inertia;
+use Inertia\Response;
+
+class ChargeController extends Controller
+{
+    /**
+     * List the charges, optionally filtered by financial status (?status=) and send status (?send_status=).
+     */
+    public function index(Request $request): Response
+    {
+        $status = ChargeStatus::tryFrom($request->string('status')->value());
+        $sendStatus = ChargeSendStatus::tryFrom($request->string('send_status')->value());
+
+        $charges = Charge::query()
+            ->with('contact')
+            ->when($status, fn ($query, ChargeStatus $status) => $query->ofStatus($status))
+            ->when($sendStatus, fn ($query, ChargeSendStatus $sendStatus) => $query->ofSendStatus($sendStatus))
+            ->orderByDesc('scheduled_for')
+            ->orderByDesc('id')
+            ->get()
+            ->map(fn (Charge $charge): array => $this->present($charge));
+
+        return Inertia::render('charges/Index', [
+            'charges' => $charges,
+            'filters' => [
+                'status' => $status?->value,
+                'send_status' => $sendStatus?->value,
+            ],
+            'statusOptions' => ChargeStatus::options(),
+            'sendStatusOptions' => ChargeSendStatus::options(),
+        ]);
+    }
+
+    /**
+     * Show the form to create a charge.
+     */
+    public function create(): Response
+    {
+        return Inertia::render('charges/Form', [
+            'charge' => null,
+            ...$this->formOptions(),
+        ]);
+    }
+
+    /**
+     * Create a pending charge, with its schedule, txid and Pix payload.
+     */
+    public function store(ChargeRequest $request): RedirectResponse
+    {
+        $charge = new Charge($request->validated());
+        $charge->schedule();
+        $charge->refreshPix(Setting::current());
+        $charge->save();
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('Charge created.')]);
+
+        return to_route('charges.show', $charge);
+    }
+
+    /**
+     * Show a charge with its Pix code.
+     */
+    public function show(Charge $charge): Response
+    {
+        $charge->load('contact');
+
+        return Inertia::render('charges/Show', [
+            'charge' => [
+                ...$this->present($charge),
+                'pix_payload' => $charge->pix_payload,
+                'txid' => $charge->txid,
+            ],
+        ]);
+    }
+
+    /**
+     * Show the form to edit a charge, while it is still editable (RN06).
+     */
+    public function edit(Charge $charge): Response|RedirectResponse
+    {
+        if (! $charge->isEditable()) {
+            return $this->refuse($charge, __('This charge can no longer be edited.'));
+        }
+
+        $charge->load('contact');
+
+        return Inertia::render('charges/Form', [
+            'charge' => $this->present($charge),
+            ...$this->formOptions(),
+        ]);
+    }
+
+    /**
+     * Update a charge while it is still editable (RN06), recalculating the schedule and the Pix payload.
+     */
+    public function update(ChargeRequest $request, Charge $charge): RedirectResponse
+    {
+        if (! $charge->isEditable()) {
+            return $this->refuse($charge, __('This charge can no longer be edited.'));
+        }
+
+        $charge->fill($request->validated());
+        $charge->schedule();
+        $charge->refreshPix(Setting::current());
+        $charge->save();
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('Charge updated.')]);
+
+        return to_route('charges.show', $charge);
+    }
+
+    /**
+     * Mark a pending charge as paid.
+     */
+    public function pay(Charge $charge): RedirectResponse
+    {
+        if (! $charge->isPending()) {
+            return $this->refuse($charge, __('Only pending charges can be marked as paid.'));
+        }
+
+        $charge->markAsPaid();
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('Charge marked as paid.')]);
+
+        return back();
+    }
+
+    /**
+     * Cancel a pending charge (RN07).
+     */
+    public function cancel(Charge $charge): RedirectResponse
+    {
+        if (! $charge->isPending()) {
+            return $this->refuse($charge, __('Only pending charges can be canceled.'));
+        }
+
+        $charge->cancel();
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('Charge canceled.')]);
+
+        return back();
+    }
+
+    /**
+     * Go back to the charge with an error toast.
+     */
+    private function refuse(Charge $charge, string $message): RedirectResponse
+    {
+        Inertia::flash('toast', ['type' => 'error', 'message' => $message]);
+
+        return to_route('charges.show', $charge);
+    }
+
+    /**
+     * Get the options of the charge form.
+     *
+     * @return array{contacts: list<array{id: int, name: string}>, sendSlots: list<string>, isPixConfigured: bool}
+     */
+    private function formOptions(): array
+    {
+        $settings = Setting::current();
+
+        return [
+            'contacts' => array_values(Contact::query()
+                ->orderBy('name')
+                ->orderBy('id')
+                ->get(['id', 'name'])
+                ->map(fn (Contact $contact): array => ['id' => $contact->id, 'name' => $contact->name])
+                ->all()),
+            'sendSlots' => $settings->send_slots,
+            'isPixConfigured' => filled($settings->pix_key)
+                && filled($settings->pix_receiver_name)
+                && filled($settings->pix_receiver_city),
+        ];
+    }
+
+    /**
+     * Serialize a charge for the pages. The contact's phone and e-mail are not needed.
+     *
+     * @return array<string, mixed>
+     */
+    private function present(Charge $charge): array
+    {
+        $status = $charge->status();
+        $sendStatus = $charge->sendStatus();
+
+        return [
+            'id' => $charge->id,
+            'contact' => [
+                'id' => $charge->contact->id,
+                'name' => $charge->contact->name,
+                'is_deleted' => $charge->contact->trashed(),
+            ],
+            'amount_cents' => $charge->amount_cents,
+            'description' => $charge->description,
+            'due_date' => $charge->due_date->toDateString(),
+            'send_date' => $charge->send_date->toDateString(),
+            'send_slot' => $charge->send_slot,
+            'scheduled_for' => $charge->scheduled_for->toIso8601String(),
+            'status' => ['value' => $status->value, 'label' => $status->label()],
+            'send_status' => $sendStatus ? ['value' => $sendStatus->value, 'label' => $sendStatus->label()] : null,
+            'paid_at' => $charge->paid_at?->toIso8601String(),
+            'canceled_at' => $charge->canceled_at?->toIso8601String(),
+            'can_edit' => $charge->isEditable(),
+            'can_pay' => $charge->isPending(),
+            'can_cancel' => $charge->isPending(),
+        ];
+    }
+}
