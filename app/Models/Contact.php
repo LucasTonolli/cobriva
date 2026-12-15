@@ -38,6 +38,27 @@ class Contact extends Model
     }
 
     /**
+     * The messages received from this contact.
+     *
+     * @return HasMany<InboundMessage, $this>
+     */
+    public function inboundMessages(): HasMany
+    {
+        return $this->hasMany(InboundMessage::class);
+    }
+
+    /**
+     * Link to this contact the messages from its number that no contact has,
+     * received before it was created, restored or had its phone changed.
+     */
+    public function claimInboundMessages(): int
+    {
+        return InboundMessage::query()
+            ->unlinkedFrom($this->phone)
+            ->update(['contact_id' => $this->id]);
+    }
+
+    /**
      * Determine whether another active contact uses this contact's phone.
      */
     public function hasActivePhoneConflict(): bool

@@ -4,6 +4,7 @@ namespace App\Jobs;
 
 use App\Enums\ChargeDispatchStatus;
 use App\Models\ChargeDispatch;
+use App\Models\InboundMessage;
 use App\Models\MessageTemplate;
 use App\Models\WebhookEvent;
 use App\Support\WhatsApp\TemplateStatus;
@@ -16,8 +17,8 @@ use Throwable;
 
 /**
  * Process a webhook received from Meta: message statuses update the send
- * attempts, and template statuses and categories update the templates (RN14).
- * Received messages are left for the inbox.
+ * attempts, received messages go to the inbox, and template statuses and
+ * categories update the templates (RN14).
  *
  * Processing is idempotent, so a webhook Meta sends again changes nothing.
  */
@@ -39,7 +40,7 @@ class ProcessWebhookEvent implements ShouldQueue
             DB::transaction(function (): void {
                 foreach ($this->event->changes() as $change) {
                     match ($change['field']) {
-                        'messages' => $this->applyMessageStatuses($change['value']),
+                        'messages' => $this->applyMessages($change['value']),
                         'message_template_status_update' => $this->applyTemplateStatus($change['value']),
                         'template_category_update' => $this->applyTemplateCategory($change['value']),
                         default => null,
@@ -53,6 +54,22 @@ class ProcessWebhookEvent implements ShouldQueue
         }
 
         $this->event->forceFill(['processed_at' => now(), 'error' => null])->save();
+    }
+
+    /**
+     * Apply a "messages" change: the statuses of sent messages and the messages received.
+     *
+     * @param  array<string, mixed>  $value
+     */
+    private function applyMessages(array $value): void
+    {
+        $this->applyMessageStatuses($value);
+
+        foreach ((array) ($value['messages'] ?? []) as $message) {
+            if (is_array($message)) {
+                InboundMessage::recordFromMeta($message);
+            }
+        }
     }
 
     /**

@@ -21,6 +21,7 @@ declare module '@inertiajs/core' {
             name: string;
             auth: Auth;
             displayTimezone: string;
+            inboxUnreadCount: number;
             [key: string]: unknown;
         };
     }

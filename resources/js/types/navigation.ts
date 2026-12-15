@@ -5,6 +5,8 @@ export type NavItem = {
     title: string;
     href: NonNullable<InertiaLinkProps['href']>;
     icon: Component;
+    /** Count shown next to the title, hidden when zero. */
+    badge?: number;
 };
 
 export type FlashToast = {

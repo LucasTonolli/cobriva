@@ -290,5 +290,14 @@
     "With error": "Com erro",
     "Messages": "Mensagens",
     "Template status": "Status de template",
-    "Template category": "Categoria de template"
+    "Template category": "Categoria de template",
+    "Image received": "Imagem recebida",
+    "Video received": "Vídeo recebido",
+    "Audio received": "Áudio recebido",
+    "Document received": "Documento recebido",
+    "Sticker received": "Figurinha recebida",
+    "Location received": "Localização recebida",
+    "Contact card received": "Contato recebido",
+    "Reaction received": "Reação recebida",
+    "Unsupported message received": "Mensagem de tipo não suportado recebida"
 }

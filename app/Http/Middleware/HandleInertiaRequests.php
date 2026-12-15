@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Models\InboundMessage;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
 
@@ -42,6 +43,7 @@ class HandleInertiaRequests extends Middleware
                 'user' => $request->user(),
             ],
             'displayTimezone' => config('app.display_timezone'),
+            'inboxUnreadCount' => fn (): int => $request->user() === null ? 0 : InboundMessage::query()->unseen()->count(),
         ];
     }
 }
