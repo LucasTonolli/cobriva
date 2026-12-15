@@ -16,6 +16,10 @@ const SEVERITIES: Record<ChargeStatus | ChargeSendStatus, string> = {
     paga: 'success',
     cancelada: 'secondary',
     agendada: 'info',
+    enviada: 'info',
+    entregue: 'success',
+    lida: 'success',
+    falhou: 'danger',
 };
 
 const severity = computed(() =>

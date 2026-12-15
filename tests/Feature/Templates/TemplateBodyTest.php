@@ -15,6 +15,17 @@ test('the body is converted to Meta positional placeholders, with examples in th
         ->and($body->examples())->toBe(['Maria Silva', 'R$ 150,00', '10/01/2027']);
 });
 
+test('the values are given in the order of the Meta positions, only for the variables in the body', function () {
+    $body = new TemplateBody('Vence em {{vencimento}}, {{nome}}.');
+
+    expect($body->parameters([
+        'nome' => 'Maria',
+        'descricao' => 'Aluguel',
+        'valor' => 'R$ 10,00',
+        'vencimento' => '20/03/2027',
+    ]))->toBe(['20/03/2027', 'Maria']);
+});
+
 test('a body without variables is valid and needs no examples', function () {
     $body = new TemplateBody('Você tem uma cobrança nova.');
 

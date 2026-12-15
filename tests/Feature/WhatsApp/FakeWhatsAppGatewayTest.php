@@ -45,7 +45,7 @@ it('records sent messages without calling Meta', function () {
 
     $sent = fakeGateway()->sendTemplate($message);
 
-    expect($sent->wamid)->toBe('wamid.fake.1')
+    expect($sent->wamid)->toStartWith('wamid.fake.')
         ->and(fakeGateway()->sentMessages())->toBe([$message]);
     fakeGateway()->assertTemplateMessageSent(fn (TemplateMessage $sent): bool => $sent->to === '+5511912345678');
 });
@@ -97,5 +97,12 @@ it('throws the configured failure once, then works again', function () {
     expect(fn () => fakeGateway()->sendTemplate(fakeTemplateMessage()))->toThrow($failure);
 
     expect(fakeGateway()->sentMessages())->toBe([])
-        ->and(fakeGateway()->sendTemplate(fakeTemplateMessage())->wamid)->toBe('wamid.fake.1');
+        ->and(fakeGateway()->sendTemplate(fakeTemplateMessage())->wamid)->toStartWith('wamid.fake.');
+});
+
+it('gives every message a wamid of its own, even across gateway instances', function () {
+    $first = (new FakeWhatsAppGateway)->sendTemplate(fakeTemplateMessage());
+    $second = (new FakeWhatsAppGateway)->sendTemplate(fakeTemplateMessage());
+
+    expect($first->wamid)->not->toBe($second->wamid);
 });

@@ -5,8 +5,10 @@ import Copy from '@primeicons/vue/copy';
 import ExternalLink from '@primeicons/vue/external-link';
 import LinkIcon from '@primeicons/vue/link';
 import Pencil from '@primeicons/vue/pencil';
+import Replay from '@primeicons/vue/replay';
 import { Head, Link, router } from '@inertiajs/vue3';
 import Button from 'primevue/button';
+import Message from 'primevue/message';
 import Tag from 'primevue/tag';
 import Textarea from 'primevue/textarea';
 import { useConfirm } from 'primevue/useconfirm';
@@ -44,6 +46,24 @@ const confirmPay = (): void => {
         acceptProps: { label: 'Marcar como paga' },
         accept: () => {
             router.visit(ChargeController.pay(props.charge.id), {
+                preserveScroll: true,
+            });
+        },
+    });
+};
+
+const confirmResend = (): void => {
+    confirm.require({
+        header: 'Reenviar cobrança',
+        message: `Enviar de novo a cobrança para ${props.charge.contact.name}?`,
+        rejectProps: {
+            label: 'Voltar',
+            severity: 'secondary',
+            variant: 'outlined',
+        },
+        acceptProps: { label: 'Reenviar' },
+        accept: () => {
+            router.visit(ChargeController.resend(props.charge.id), {
                 preserveScroll: true,
             });
         },
@@ -119,6 +139,15 @@ const confirmCancel = (): void => {
                     </Link>
                 </Button>
                 <Button
+                    v-if="charge.can_resend"
+                    type="button"
+                    variant="outlined"
+                    @click="confirmResend"
+                >
+                    <Replay aria-hidden="true" />
+                    Reenviar
+                </Button>
+                <Button
                     v-if="charge.can_cancel"
                     type="button"
                     variant="outlined"
@@ -175,8 +204,16 @@ const confirmCancel = (): void => {
                     </div>
                     <div>
                         <dt>Estado do envio</dt>
-                        <dd>
+                        <dd class="charge__send-status">
                             <ChargeStatusTag :status="charge.send_status" />
+                            <Message
+                                v-if="charge.send_error"
+                                severity="error"
+                                size="small"
+                                variant="simple"
+                            >
+                                {{ charge.send_error }}
+                            </Message>
                         </dd>
                     </div>
                     <div class="charge__wide">
@@ -306,6 +343,13 @@ const confirmCancel = (): void => {
 .charge__details dd {
     margin: var(--cobriva-space-1) 0 0;
     font-weight: 500;
+}
+
+.charge__send-status {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--cobriva-space-2);
 }
 
 .charge__pix-key {

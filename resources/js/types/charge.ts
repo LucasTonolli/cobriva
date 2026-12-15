@@ -2,7 +2,12 @@ import type { PixKeyType } from '@/lib/pixKey';
 
 export type ChargeStatus = 'pendente' | 'vencida' | 'paga' | 'cancelada';
 
-export type ChargeSendStatus = 'agendada';
+export type ChargeSendStatus =
+    | 'agendada'
+    | 'enviada'
+    | 'entregue'
+    | 'lida'
+    | 'falhou';
 
 export type Option<T extends string> = { value: T; label: string };
 
@@ -25,9 +30,13 @@ export type Charge = {
     can_edit: boolean;
     can_pay: boolean;
     can_cancel: boolean;
+    /** A pending charge whose latest send attempt failed (RN08). */
+    can_resend: boolean;
 };
 
 export type ChargeWithPix = Charge & {
     pix_payload: string;
     txid: string;
+    /** Error of the latest send attempt, when it failed. */
+    send_error: string | null;
 };

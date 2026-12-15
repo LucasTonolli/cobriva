@@ -209,7 +209,8 @@ Pontos de projeto:
 - **O comando roda de hora em hora, não em cada slot.** Ele envia tudo que estiver vencido (`scheduled_for <= agora`). Isso cobre os envios atrasados (RN15) sem lógica extra, e mudar os horários não exige novo deploy **[D8]**.
 - **Envio único:** o job usa trava (lock) por cobrança e confere de novo o estado antes de chamar a API, para nunca enviar em duplicidade.
 - **Erros:** falhas transitórias (timeout, 5xx, limite de taxa) têm um número pequeno de novas tentativas automáticas. Erros definitivos (4xx, template inválido) viram `falhou` na hora **[D9]**.
-- **Fila:** driver `database` no próprio Postgres ou fila gerenciada do Laravel Cloud **[D10]**.
+- **Fila:** driver `database` no próprio Postgres, com o worker como processo de fundo no cluster do app **[D10]**.
+- **Horário:** o comando roda no minuto 0, das 09h às 18h no fuso de SP (cron `0 9-18 * * *`). A restrição fica no cron, que o Laravel Cloud lê para acordar o ambiente.
 - **Canal e-mail:** o mesmo comando e o mesmo job atendem os dois canais. No e-mail, o job verifica se o contato tem e-mail (RN16), envia o Mailable e registra `enviada` ou `falhou` conforme a resposta do provedor (RN17), sem webhooks. Templates de WhatsApp não são exigidos.
 
 ## 6. Fluxo: webhooks
@@ -273,7 +274,7 @@ Os valores enviados ao contato (variáveis do template do WhatsApp e resumo do e
 |           | Local                                                      | Produção                                                                                                                                              |
 | --------- | ---------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Banco     | Postgres 17 via Docker (bancos `cobriva` e `cobriva_test`) | Neon                                                                                                                                                  |
-| Fila      | Mesmo driver da produção                                   | **[D10]**                                                                                                                                             |
+| Fila      | Mesmo driver da produção                                   | Driver `database`, com worker como processo de fundo no cluster do app, ativo enquanto o ambiente está acordado **[D10]**                             |
 | Agendador | `schedule:work`                                            | Agendador do Laravel Cloud com **scale to zero**: o ambiente acorda para as tarefas agendadas e requisições HTTP. Tempo de suspensão menor que 1 hora |
 | Cloud API | Gateway _fake_ por padrão; real opcional                   | Real                                                                                                                                                  |
 | Webhooks  | Túnel HTTPS (ngrok, Expose ou similar) para testes reais   | Endpoint público                                                                                                                                      |
@@ -296,7 +297,7 @@ Todas aprovadas em 14/12/2026.
 | D7   | Gerador Pix           | Implementação própria com testes                                                                                                                | Sem dependência; formato pequeno e estável                                       | Risco de erro no CRC ou nos campos, mitigado por testes                                                       |
 | D8   | Agendamento           | Comando de hora em hora que envia o que venceu                                                                                                  | Robusto a atrasos; horários mudam sem deploy                                     | Envio pode ocorrer até 1h após o slot se o comando falhar uma vez                                             |
 | D9   | Novas tentativas      | Automáticas só para erros transitórios (até 3)                                                                                                  | Evita falhas por instabilidade momentânea                                        | Um pouco mais de lógica                                                                                       |
-| D10  | Fila                  | Driver `database` (Postgres). **Revisão pendente na E7:** com scale to zero, avaliar a fila gerenciada do Laravel Cloud em produção             | Zero infraestrutura extra; volume mínimo                                         | Com scale to zero, o ambiente pode dormir com jobs na fila                                                    |
+| D10  | Fila                  | **Revisada na E7:** driver `database` (Postgres) também em produção, com o worker como processo de fundo no cluster do app. O agendador acorda o ambiente, e o worker processa enquanto ele está acordado | Zero infraestrutura e dependência extras; mesmo driver local e em produção; volume mínimo | Um job ainda na fila quando o ambiente dorme (job enfileirado não o acorda) só roda na próxima acordada |
 | D11  | Base do projeto       | **Revisada:** starter kit Vue do Laravel (já criado), adaptado: sem shadcn-vue, autenticação reduzida ao escopo, PrimeVue como biblioteca de UI | Autenticação, Inertia e testes já prontos; Laravel Boost já configurado          | Trabalho de remoção e reescrita visual; risco de sobrar código do starter kit, mitigado pelo inventário da E0 |
 
 ## 11. Riscos técnicos
@@ -310,7 +311,7 @@ Todas aprovadas em 14/12/2026.
 | Payload Pix inválido                                                                                            | Testes com exemplos de referência e um pagamento real de teste antes de usar                  |
 | Cold start do Neon na primeira consulta                                                                         | Aceitável para o uso; timeouts de conexão adequados                                           |
 | Ambiente impedido de dormir por tarefas frequentes                                                              | Todas as tarefas agendadas restritas a 09h–18h e com intervalo maior que o tempo de suspensão |
-| Ambiente dorme com jobs ainda na fila                                                                           | Ver D10 (driver da fila em produção)                                                          |
+| Ambiente dorme com jobs ainda na fila                                                                           | Novas tentativas com intervalo curto (30 s e 2 min), dentro da janela acordada; o resto roda na próxima acordada (D10) |
 | E-mail de cobrança em spam                                                                                      | Domínio autenticado e provedor transacional; teste real na E10                                |
 | Enumeração de tokens da página pública                                                                          | Token longo e aleatório, limite de acessos e página neutra para token inválido                |
 | Troca de domínio invalida links e template                                                                      | Domínio estável; nova versão de template se mudar                                             |

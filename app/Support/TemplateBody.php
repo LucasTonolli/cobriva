@@ -70,6 +70,17 @@ final readonly class TemplateBody
     }
 
     /**
+     * Get the values of the body placeholders, in the order of the Meta positions.
+     *
+     * @param  array<string, string>  $values  Value of each variable, by name.
+     * @return list<string>
+     */
+    public function parameters(array $values): array
+    {
+        return array_map(fn (string $name): string => $values[$name], $this->variables());
+    }
+
+    /**
      * Get the reasons the body would be refused, empty when it is valid.
      *
      * @return list<string>

@@ -272,5 +272,13 @@
     "Could not fetch the template status. Try again later.": "Não foi possível consultar o status do template. Tente de novo mais tarde.",
     "Status updated: :status.": "Status atualizado: :status.",
     "Only approved templates can be activated.": "Só templates aprovados podem ser ativados.",
-    "Template activated.": "Template ativado."
+    "Template activated.": "Template ativado.",
+    "Sent": "Enviada",
+    "Delivered": "Entregue",
+    "Read": "Lida",
+    "Failed": "Falhou",
+    "There is no approved active template.": "Não há template ativo aprovado.",
+    "Unexpected error.": "Erro inesperado.",
+    "Only pending charges whose send failed can be sent again.": "Só cobranças pendentes com envio falho podem ser reenviadas.",
+    "Resend requested.": "Reenvio solicitado."
 }

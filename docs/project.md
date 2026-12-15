@@ -261,7 +261,6 @@ São possibilidades, não compromissos:
 ### Decisões em aberto
 
 - Validação prática da Cloud API (número, template de utilidade, envio e webhook).
-- Driver da fila em produção e horário do heartbeat, considerando o scale to zero: decidir na E7.
 
 A arquitetura e o modelo de dados estão aprovados em `docs/architecture.md`.
 
