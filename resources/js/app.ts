@@ -2,6 +2,7 @@ import { createInertiaApp } from '@inertiajs/vue3';
 import PrimeVue from 'primevue/config';
 import ConfirmationService from 'primevue/confirmationservice';
 import ToastService from 'primevue/toastservice';
+import Tooltip from 'primevue/tooltip';
 import AppLayout from '@/layouts/AppLayout.vue';
 import AuthLayout from '@/layouts/AuthLayout.vue';
 import PublicLayout from '@/layouts/PublicLayout.vue';
@@ -32,6 +33,7 @@ void createInertiaApp({
         });
         app.use(ToastService);
         app.use(ConfirmationService);
+        app.directive('tooltip', Tooltip);
     },
     progress: {
         color: '#0F766E',

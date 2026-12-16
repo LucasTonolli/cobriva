@@ -1,6 +1,6 @@
 # Cobriva — Definição do Projeto
 
-> Versão 1.10 · 15/12/2026 · Status: **aprovada**
+> Versão 1.11 · 16/12/2026 · Status: **aprovada**
 > Documento derivado de `docs/idea.md`, que permanece como registro da concepção original.
 
 ## 1. Visão geral
@@ -40,7 +40,7 @@ Cobrar alguém manualmente exige lembrar a data, redigir a mensagem, gerar o có
 - Dados do recebedor Pix: tipo e chave Pix, nome e cidade.
 - Credenciais da API do WhatsApp (WABA, número, token), do provedor de e-mail e da licença do PrimeVue, além do endereço de _Reply-To_, ficam em **variáveis de ambiente**, não na interface.
 - **Horários de envio:** lista de horários fixos do dia em que os envios são processados, sempre dentro do horário comercial (9h às 18h). Valores iniciais: 09h, 12h, 15h e 18h.
-- **Log de webhooks (somente leitura):** consulta dos webhooks recebidos da Meta nos últimos 30 dias, com situação (processado, pendente ou com erro) e conteúdo, para depuração. Fica na área de configurações e não tem ações (reprocessar, editar ou apagar).
+- **Log de webhooks (somente leitura):** consulta dos webhooks recebidos da Meta nos últimos 30 dias, com situação (processado, pendente ou com erro) e conteúdo, para depuração. Tem item próprio no menu, separado das configurações, e não tem ações (reprocessar, editar ou apagar).
 
 ### 5.3 Contatos
 

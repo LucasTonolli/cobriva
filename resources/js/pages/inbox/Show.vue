@@ -7,7 +7,7 @@ import MapMarker from '@primeicons/vue/map-marker';
 import Paperclip from '@primeicons/vue/paperclip';
 import Video from '@primeicons/vue/video';
 import VolumeUp from '@primeicons/vue/volume-up';
-import { Head, Link } from '@inertiajs/vue3';
+import { Head } from '@inertiajs/vue3';
 import Tag from 'primevue/tag';
 import { computed } from 'vue';
 import type { Component } from 'vue';
@@ -45,17 +45,14 @@ const mediaIcon = (type: string): Component => MEDIA_ICONS[type] ?? Paperclip;
         <PageHeader
             :title="title"
             :description="formatPhone(conversation.phone)"
+            :back="{
+                href: InboxController.index(),
+                label: 'Caixa de entrada',
+            }"
         />
 
-        <div class="conversation__toolbar">
-            <Link :href="InboxController.index()">
-                Voltar para a caixa de entrada
-            </Link>
-            <Tag
-                v-if="conversation.is_deleted"
-                value="Contato excluído"
-                severity="secondary"
-            />
+        <div v-if="conversation.is_deleted" class="conversation__toolbar">
+            <Tag value="Contato excluído" severity="secondary" />
         </div>
 
         <EmptyState

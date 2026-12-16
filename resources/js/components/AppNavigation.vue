@@ -2,8 +2,10 @@
 import Comments from '@primeicons/vue/comments';
 import Cog from '@primeicons/vue/cog';
 import FileEdit from '@primeicons/vue/file-edit';
+import List from '@primeicons/vue/list';
 import MoneyBill from '@primeicons/vue/money-bill';
 import Users from '@primeicons/vue/users';
+import WhatsApp from '@primeicons/vue/whatsapp';
 import { Link, usePage } from '@inertiajs/vue3';
 import Badge from 'primevue/badge';
 import { computed } from 'vue';
@@ -11,8 +13,10 @@ import { useCurrentUrl } from '@/composables/useCurrentUrl';
 import { index as charges } from '@/routes/charges';
 import { index as contacts } from '@/routes/contacts';
 import { index as inbox } from '@/routes/inbox';
+import { whatsapp as whatsAppIntegration } from '@/routes/integration';
 import { index as settings } from '@/routes/settings';
 import { index as templates } from '@/routes/templates';
+import { index as webhookEvents } from '@/routes/webhook-events';
 import type { NavItem } from '@/types';
 
 defineEmits<{
@@ -30,6 +34,12 @@ const items = computed<NavItem[]>(() => [
         href: inbox(),
         icon: Comments,
         badge: page.props.inboxUnreadCount,
+    },
+    { title: 'Log de webhooks', href: webhookEvents(), icon: List },
+    {
+        title: 'Integração WhatsApp',
+        href: whatsAppIntegration(),
+        icon: WhatsApp,
     },
     { title: 'Configurações', href: settings(), icon: Cog },
 ]);

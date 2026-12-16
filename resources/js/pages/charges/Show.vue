@@ -16,6 +16,7 @@ import ChargeController from '@/actions/App/Http/Controllers/ChargeController';
 import ChargeStatusTag from '@/components/ChargeStatusTag.vue';
 import PageHeader from '@/components/PageHeader.vue';
 import SectionHeader from '@/components/SectionHeader.vue';
+import { useChargeActions } from '@/composables/useChargeActions';
 import { useCopyWithToast } from '@/composables/useCopyWithToast';
 import { formatDate, formatDateTime, formatMoney } from '@/lib/format';
 import type { ChargeWithPix } from '@/types/charge';
@@ -26,6 +27,8 @@ const props = defineProps<{
 
 const confirm = useConfirm();
 
+const { confirmPay, confirmCancel } = useChargeActions();
+
 const { copy } = useCopyWithToast();
 
 const copyPix = (): Promise<void> =>
@@ -33,24 +36,6 @@ const copyPix = (): Promise<void> =>
 
 const copyLink = (): Promise<void> =>
     copy(props.charge.public_url, 'Link da cobrança copiado.');
-
-const confirmPay = (): void => {
-    confirm.require({
-        header: 'Marcar como paga',
-        message: `Confirmar o pagamento de ${formatMoney(props.charge.amount_cents)} por ${props.charge.contact.name}? Esta ação não pode ser desfeita.`,
-        rejectProps: {
-            label: 'Voltar',
-            severity: 'secondary',
-            variant: 'outlined',
-        },
-        acceptProps: { label: 'Marcar como paga' },
-        accept: () => {
-            router.visit(ChargeController.pay(props.charge.id), {
-                preserveScroll: true,
-            });
-        },
-    });
-};
 
 const confirmResend = (): void => {
     confirm.require({
@@ -69,37 +54,18 @@ const confirmResend = (): void => {
         },
     });
 };
-
-const confirmCancel = (): void => {
-    confirm.require({
-        header: 'Cancelar cobrança',
-        message:
-            'Cancelar esta cobrança? Ela não será enviada, e a ação não pode ser desfeita.',
-        rejectProps: {
-            label: 'Voltar',
-            severity: 'secondary',
-            variant: 'outlined',
-        },
-        acceptProps: { label: 'Cancelar cobrança', severity: 'danger' },
-        accept: () => {
-            router.visit(ChargeController.cancel(props.charge.id), {
-                preserveScroll: true,
-            });
-        },
-    });
-};
 </script>
 
 <template>
     <div>
         <Head :title="charge.description" />
-        <PageHeader :title="charge.description" />
+        <PageHeader
+            :title="charge.description"
+            :back="{ href: ChargeController.index(), label: 'Cobranças' }"
+        />
 
         <div class="charge__actions">
             <div class="charge__links">
-                <Link :href="ChargeController.index()"
-                    >Voltar para a lista</Link
-                >
                 <a
                     :href="charge.public_url"
                     target="_blank"
@@ -152,12 +118,16 @@ const confirmCancel = (): void => {
                     type="button"
                     variant="outlined"
                     severity="danger"
-                    @click="confirmCancel"
+                    @click="confirmCancel(charge)"
                 >
                     <Ban aria-hidden="true" />
                     Cancelar
                 </Button>
-                <Button v-if="charge.can_pay" type="button" @click="confirmPay">
+                <Button
+                    v-if="charge.can_pay"
+                    type="button"
+                    @click="confirmPay(charge)"
+                >
                     <Check aria-hidden="true" />
                     Marcar como paga
                 </Button>

@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import Ban from '@primeicons/vue/ban';
+import Check from '@primeicons/vue/check';
 import LinkIcon from '@primeicons/vue/link';
 import Plus from '@primeicons/vue/plus';
 import { Head, Link, router } from '@inertiajs/vue3';
@@ -12,6 +14,7 @@ import ChargeController from '@/actions/App/Http/Controllers/ChargeController';
 import ChargeStatusTag from '@/components/ChargeStatusTag.vue';
 import EmptyState from '@/components/EmptyState.vue';
 import PageHeader from '@/components/PageHeader.vue';
+import { useChargeActions } from '@/composables/useChargeActions';
 import { useCopyWithToast } from '@/composables/useCopyWithToast';
 import { formatDate, formatMoney } from '@/lib/format';
 import type {
@@ -41,6 +44,8 @@ const selectedSendStatus = ref<ChargeSendStatus | null>(
 const isFiltered = computed(
     () => props.filters.status !== null || props.filters.send_status !== null,
 );
+
+const { confirmPay, confirmCancel } = useChargeActions();
 
 const { copy } = useCopyWithToast();
 
@@ -179,6 +184,29 @@ const applyFilters = (): void => {
                 <Column header="Ações" class="charges__actions-column">
                     <template #body="{ data }">
                         <Button
+                            v-if="(data as Charge).can_pay"
+                            v-tooltip.top="'Marcar como paga'"
+                            type="button"
+                            variant="text"
+                            severity="success"
+                            :aria-label="`Marcar como paga a cobrança ${(data as Charge).description}`"
+                            @click="confirmPay(data as Charge)"
+                        >
+                            <Check aria-hidden="true" />
+                        </Button>
+                        <Button
+                            v-if="(data as Charge).can_cancel"
+                            v-tooltip.top="'Cancelar'"
+                            type="button"
+                            variant="text"
+                            severity="danger"
+                            :aria-label="`Cancelar a cobrança ${(data as Charge).description}`"
+                            @click="confirmCancel(data as Charge)"
+                        >
+                            <Ban aria-hidden="true" />
+                        </Button>
+                        <Button
+                            v-tooltip.top="'Copiar link'"
                             type="button"
                             variant="text"
                             severity="secondary"

@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import { Head, Link } from '@inertiajs/vue3';
+import { Head } from '@inertiajs/vue3';
 import Message from 'primevue/message';
 import { computed } from 'vue';
-import WebhookEventController from '@/actions/App/Http/Controllers/Settings/WebhookEventController';
+import WebhookEventController from '@/actions/App/Http/Controllers/WebhookEventController';
 import PageHeader from '@/components/PageHeader.vue';
 import SectionHeader from '@/components/SectionHeader.vue';
 import WebhookEventStatusTag from '@/components/WebhookEventStatusTag.vue';
@@ -19,9 +19,13 @@ const payload = computed(() => JSON.stringify(props.event.payload, null, 2));
 <template>
     <div class="webhook">
         <Head :title="`Webhook #${event.id}`" />
-        <PageHeader :title="`Webhook #${event.id}`" />
-
-        <Link :href="WebhookEventController.index()">Voltar para o log</Link>
+        <PageHeader
+            :title="`Webhook #${event.id}`"
+            :back="{
+                href: WebhookEventController.index(),
+                label: 'Log de webhooks',
+            }"
+        />
 
         <Message v-if="event.error" severity="error" :closable="false">
             {{ event.error }}

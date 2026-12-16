@@ -106,10 +106,13 @@ const errors = computed(
     () => form.errors as Record<string, string | undefined>,
 );
 
-const cancelHref = computed(() =>
+const back = computed(() =>
     props.charge
-        ? ChargeController.show(props.charge.id)
-        : ChargeController.index(),
+        ? {
+              href: ChargeController.show(props.charge.id),
+              label: props.charge.description,
+          }
+        : { href: ChargeController.index(), label: 'Cobranças' },
 );
 
 const submit = (): void => {
@@ -141,6 +144,7 @@ const submit = (): void => {
         <Head :title="title" />
         <PageHeader
             :title="title"
+            :back="back"
             description="O código Pix é gerado com o nome e a cidade do recebedor nas configurações, e com a chave padrão ou uma chave específica."
         />
 
@@ -320,8 +324,8 @@ const submit = (): void => {
                     severity="secondary"
                     v-slot="slotProps"
                 >
-                    <Link :href="cancelHref" :class="slotProps.class">
-                        Voltar
+                    <Link :href="back.href" :class="slotProps.class">
+                        Cancelar
                     </Link>
                 </Button>
                 <Button type="submit" :disabled="form.processing">

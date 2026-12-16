@@ -1,9 +1,8 @@
 <?php
 
-namespace App\Http\Controllers\Settings;
+namespace App\Http\Controllers;
 
 use App\Enums\WebhookEventStatus;
-use App\Http\Controllers\Controller;
 use App\Models\WebhookEvent;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -35,7 +34,7 @@ class WebhookEventController extends Controller
             ->withQueryString()
             ->through(fn (WebhookEvent $event): array => $this->summary($event));
 
-        return Inertia::render('settings/webhooks/Index', [
+        return Inertia::render('webhooks/Index', [
             'events' => $events,
             'filters' => ['status' => $status?->value],
             'statusOptions' => WebhookEventStatus::options(),
@@ -47,7 +46,7 @@ class WebhookEventController extends Controller
      */
     public function show(WebhookEvent $webhookEvent): Response
     {
-        return Inertia::render('settings/webhooks/Show', [
+        return Inertia::render('webhooks/Show', [
             'event' => [
                 ...$this->summary($webhookEvent),
                 'type' => $webhookEvent->type,

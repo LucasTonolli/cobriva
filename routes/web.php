@@ -5,6 +5,8 @@ use App\Http\Controllers\ContactController;
 use App\Http\Controllers\InboxController;
 use App\Http\Controllers\MessageTemplateController;
 use App\Http\Controllers\PublicChargeController;
+use App\Http\Controllers\WebhookEventController;
+use App\Http\Controllers\WhatsAppIntegrationController;
 use App\Http\Controllers\WhatsAppWebhookController;
 use App\Http\Middleware\PreventIndexing;
 use App\Http\Middleware\VerifyWhatsAppSignature;
@@ -44,6 +46,13 @@ Route::middleware('auth')->group(function () {
     Route::get('inbox/unregistered/{phone}', [InboxController::class, 'unregistered'])
         ->whereNumber('phone')
         ->name('inbox.unregistered');
+
+    // Read-only log of the webhooks received from Meta (D6).
+    Route::get('webhook-events', [WebhookEventController::class, 'index'])->name('webhook-events.index');
+    Route::get('webhook-events/{webhookEvent}', [WebhookEventController::class, 'show'])->name('webhook-events.show');
+
+    // Guide to connect the WhatsApp Cloud API, with the configuration checklist.
+    Route::get('integration/whatsapp', WhatsAppIntegrationController::class)->name('integration.whatsapp');
 });
 
 require __DIR__.'/settings.php';

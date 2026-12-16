@@ -1,6 +1,6 @@
 <?php
 
-use App\Http\Controllers\Settings\WebhookEventController;
+use App\Http\Controllers\WebhookEventController;
 use App\Models\User;
 use App\Models\WebhookEvent;
 use Inertia\Testing\AssertableInertia as Assert;
@@ -23,7 +23,7 @@ test('the log lists the events newest first, with their type and status', functi
         ->get(route('webhook-events.index'))
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page
-            ->component('settings/webhooks/Index')
+            ->component('webhooks/Index')
             ->where('events.total', 2)
             ->where('events.data.0', [
                 'id' => $newer->id,
@@ -92,7 +92,7 @@ test('an event is shown with its raw payload and error', function () {
         ->get(route('webhook-events.show', $event))
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page
-            ->component('settings/webhooks/Show')
+            ->component('webhooks/Show')
             ->where('event.id', $event->id)
             ->where('event.type', 'messages')
             ->where('event.type_label', 'Mensagens')
