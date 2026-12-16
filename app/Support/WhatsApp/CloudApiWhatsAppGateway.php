@@ -2,17 +2,20 @@
 
 namespace App\Support\WhatsApp;
 
+use App\Models\WhatsAppApiRequest;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use InvalidArgumentException;
+use Throwable;
 
 /**
  * WhatsApp Cloud API client (Graph API), with the API version pinned in configuration.
  *
  * It does not retry: retrying transient failures is the caller's decision (D9).
+ * Every request is recorded in the WhatsAppApiRequest log, without the access token.
  */
 final class CloudApiWhatsAppGateway implements WhatsAppGateway
 {
@@ -39,7 +42,7 @@ final class CloudApiWhatsAppGateway implements WhatsAppGateway
 
     public function sendTemplate(TemplateMessage $message): SentMessage
     {
-        $response = $this->send('post', "{$this->config['phone_number_id']}/messages", [
+        $response = $this->send(WhatsAppApiRequest::OPERATION_SEND_TEMPLATE, 'post', "{$this->config['phone_number_id']}/messages", [
             'messaging_product' => 'whatsapp',
             'recipient_type' => 'individual',
             'to' => ltrim($message->to, '+'),
@@ -76,7 +79,7 @@ final class CloudApiWhatsAppGateway implements WhatsAppGateway
 
     public function submitTemplate(TemplateDefinition $template): TemplateStatus
     {
-        $response = $this->send('post', "{$this->config['business_account_id']}/message_templates", [
+        $response = $this->send(WhatsAppApiRequest::OPERATION_SUBMIT_TEMPLATE, 'post', "{$this->config['business_account_id']}/message_templates", [
             'name' => $template->name,
             'category' => self::TEMPLATE_CATEGORY,
             'language' => $this->config['language'],
@@ -103,34 +106,111 @@ final class CloudApiWhatsAppGateway implements WhatsAppGateway
 
     public function templateStatus(string $templateId): TemplateStatus
     {
-        $response = $this->send('get', $templateId, [
+        $response = $this->send(WhatsAppApiRequest::OPERATION_TEMPLATE_STATUS, 'get', $templateId, [
             'fields' => 'id,name,status,category,rejected_reason',
         ]);
 
         return $this->toTemplateStatus($response);
     }
 
+    public function checkConnection(): ConnectionCheck
+    {
+        $phone = $this->send(WhatsAppApiRequest::OPERATION_CONNECTION_CHECK, 'get', (string) $this->config['phone_number_id'], [
+            'fields' => 'display_phone_number,verified_name,quality_rating',
+        ]);
+        $account = $this->send(WhatsAppApiRequest::OPERATION_CONNECTION_CHECK, 'get', (string) $this->config['business_account_id'], [
+            'fields' => 'id,name',
+        ]);
+
+        $displayPhoneNumber = $phone->json('display_phone_number');
+        $verifiedName = $phone->json('verified_name');
+        $qualityRating = $phone->json('quality_rating');
+        $accountName = $account->json('name');
+
+        if (! is_string($displayPhoneNumber) || ! is_string($verifiedName)) {
+            throw $this->unexpectedResponse($phone);
+        }
+
+        if (! is_string($accountName)) {
+            throw $this->unexpectedResponse($account);
+        }
+
+        return new ConnectionCheck(
+            displayPhoneNumber: $displayPhoneNumber,
+            verifiedName: $verifiedName,
+            qualityRating: is_string($qualityRating) && $qualityRating !== '' ? $qualityRating : null,
+            businessAccountName: $accountName,
+        );
+    }
+
     /**
-     * Send the request and turn every failure into a WhatsAppException.
+     * Send the request, record it in the log and turn every failure into a WhatsAppException.
      *
      * @param  'get'|'post'  $method
      * @param  array<string, mixed>  $data
      */
-    private function send(string $method, string $path, array $data): Response
+    private function send(string $operation, string $method, string $path, array $data): Response
     {
+        $startedAt = hrtime(true);
+
         try {
             $response = $this->request()->{$method}($path, $data);
         } catch (ConnectionException $exception) {
             Log::warning('WhatsApp Cloud API connection failed', ['path' => $path]);
 
-            throw WhatsAppException::transient('Could not reach the WhatsApp Cloud API.', previous: $exception);
+            $failure = WhatsAppException::transient('Could not reach the WhatsApp Cloud API.', previous: $exception);
+            $this->record($operation, $method, $path, $data, $startedAt, null, $failure->getMessage());
+
+            throw $failure;
         }
 
-        if ($response->failed()) {
-            throw $this->requestFailed($response, $path);
+        $failure = $response->failed() ? $this->requestFailed($response, $path) : null;
+        $this->record($operation, $method, $path, $data, $startedAt, $response, $failure?->getMessage());
+
+        if ($failure !== null) {
+            throw $failure;
         }
 
         return $response;
+    }
+
+    /**
+     * Record the request in the log. A failure to record never breaks the call.
+     *
+     * @param  array<string, mixed>  $data
+     */
+    private function record(string $operation, string $method, string $path, array $data, int $startedAt, ?Response $response, ?string $error): void
+    {
+        try {
+            WhatsAppApiRequest::query()->create([
+                'operation' => $operation,
+                'method' => strtoupper($method),
+                'endpoint' => $path,
+                'request_body' => $data,
+                'status_code' => $response?->status(),
+                'response_body' => $response === null ? null : $this->responseBody($response),
+                'duration_ms' => intdiv(hrtime(true) - $startedAt, 1_000_000),
+                'error' => $error,
+            ]);
+        } catch (Throwable $exception) {
+            report($exception);
+        }
+    }
+
+    /**
+     * The decoded JSON body, or the raw body when Meta did not answer with JSON.
+     *
+     * @return array<array-key, mixed>|null
+     */
+    private function responseBody(Response $response): ?array
+    {
+        $json = $response->json();
+
+        if (is_array($json)) {
+            return $json;
+        }
+
+        return $response->body() === '' ? null : ['raw' => $response->body()];
     }
 
     private function request(): PendingRequest

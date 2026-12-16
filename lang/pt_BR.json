@@ -299,5 +299,14 @@
     "Location received": "Localização recebida",
     "Contact card received": "Contato recebido",
     "Reaction received": "Reação recebida",
-    "Unsupported message received": "Mensagem de tipo não suportado recebida"
+    "Unsupported message received": "Mensagem de tipo não suportado recebida",
+    "Succeeded": "Sucesso",
+    "No response": "Sem resposta",
+    "Charge sending": "Envio de cobrança",
+    "Template submission": "Submissão de template",
+    "Connection test": "Teste de conexão",
+    "Test mode is on: there is no connection to test.": "O modo de teste está ativo: não há conexão para testar.",
+    "Fill in the missing credentials before testing the connection.": "Preencha as credenciais que faltam antes de testar a conexão.",
+    "The connection test failed: :message": "O teste de conexão falhou: :message",
+    "Connection to the Cloud API working.": "Conexão com a Cloud API funcionando."
 }

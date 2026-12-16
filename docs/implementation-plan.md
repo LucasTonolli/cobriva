@@ -1,7 +1,7 @@
 # Cobriva — Plano de Implementação
 
-> Versão 1.3 · 16/12/2026 · Status: **aprovado**
-> Baseado em `docs/project.md` v1.11 e `docs/architecture.md` v1.7.
+> Versão 1.4 · 16/12/2026 · Status: **aprovado**
+> Baseado em `docs/project.md` v1.11 e `docs/architecture.md` v1.8.
 
 ## 1. Princípios
 
@@ -33,7 +33,8 @@ flowchart LR
     E81 --> E10
     E2 --> E9
     E9 --> E91[E9.1 Ajustes de interface]
-    E91 --> E10[E10 Validação real e go-live]
+    E91 --> E92[E9.2 Log da Cloud API e teste de conexão]
+    E92 --> E10[E10 Validação real e go-live]
     E4 --> E41[E4.1 Página pública]
     E41 --> E7
     E7 --> E71[E7.1 Envio por e-mail]
@@ -239,6 +240,18 @@ Ajustes de uso pedidos depois da E9, fora da especificação original e incluíd
 - **Voltar padronizado:** nas telas abertas a partir de uma lista (cobrança, formulário da cobrança, conversa da caixa de entrada e detalhe do webhook), um link com seta acima do título leva de volta.
 
 **Pronto quando:** há testes de acesso só com login para as páginas novas e de que a página de integração informa a situação das credenciais sem expor os valores, e os testes existentes continuam passando.
+
+### E9.2 — Log da Cloud API e teste de conexão
+
+Ferramentas de depuração para a E10, fora da especificação original e incluídas por decisão sua em 16/12/2026.
+
+- **Log de requisições à Cloud API** (`whatsapp_api_requests`): toda chamada HTTP real do gateway à Graph API é registrada com operação, método, endpoint, corpo da requisição (ou parâmetros da consulta), status HTTP, corpo da resposta, duração e erro. O token de acesso nunca é guardado. O gateway _fake_ não registra nada. Falha ao gravar o log nunca interrompe a chamada.
+- Retenção de 30 dias, com a mesma limpeza diária do log de webhooks (D6).
+- Página autenticada em `/whatsapp-requests`, com item próprio no menu: lista paginada, mais recentes primeiro, com filtro pela situação (sucesso, com erro, sem resposta), e detalhe com os dois corpos e o erro. Somente leitura.
+- **Botão "Testar conexão"** na página de integração: consulta o número (`GET /{phone_number_id}`) e a WABA (`GET /{waba_id}`) e mostra o nome verificado, o número, a qualidade e o nome da conta. Nunca envia mensagem. Só fica disponível no modo `cloud` com token, ID do número e ID da WABA preenchidos. As duas consultas entram no log.
+- Os corpos trazem telefones e dados de cobranças. Por isso, a tela fica só atrás do login.
+
+**Pronto quando:** há testes do registro (sucesso, erro da Meta, falha de conexão, sem o token), de acesso só com login, da lista (ordem, paginação e filtro), do detalhe, da limpeza e do teste de conexão (sucesso, erro da Meta, credenciais faltando e modo de teste), sem chamadas reais à Meta.
 
 ### E10 — Validação real e go-live
 

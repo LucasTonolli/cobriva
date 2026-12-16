@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\WhatsAppApiRequest;
 use App\Support\WhatsApp\FakeWhatsAppGateway;
 use App\Support\WhatsApp\TemplateDefinition;
 use App\Support\WhatsApp\TemplateMessage;
@@ -106,3 +107,17 @@ it('gives every message a wamid of its own, even across gateway instances', func
 
     expect($first->wamid)->not->toBe($second->wamid);
 });
+
+it('answers the connection check without logging any request', function () {
+    fakeGateway()->sendTemplate(fakeTemplateMessage());
+    $check = fakeGateway()->checkConnection();
+
+    expect($check->verifiedName)->toBe('Cobriva (teste)')
+        ->and(WhatsAppApiRequest::query()->count())->toBe(0);
+});
+
+it('fails the connection check when told to', function () {
+    fakeGateway()->failNextWith(WhatsAppException::permanent('Invalid OAuth access token.', 401, 190));
+
+    fakeGateway()->checkConnection();
+})->throws(WhatsAppException::class, 'Invalid OAuth access token.');

@@ -25,6 +25,13 @@ class WhatsAppIntegrationController extends Controller
     ];
 
     /**
+     * Credentials the connection test needs to call Meta.
+     *
+     * @var list<string>
+     */
+    private const array CONNECTION_CREDENTIALS = ['access_token', 'phone_number_id', 'business_account_id'];
+
+    /**
      * Webhook fields handled by the processing job (ProcessWebhookEvent).
      *
      * @var list<string>
@@ -49,13 +56,17 @@ class WhatsAppIntegrationController extends Controller
             ];
         }
 
+        $driver = (string) config('services.whatsapp.driver');
+
         return Inertia::render('integration/WhatsApp', [
-            'driver' => (string) config('services.whatsapp.driver'),
+            'driver' => $driver,
             'graphVersion' => (string) config('services.whatsapp.graph_version'),
             'webhookUrl' => route('webhooks.whatsapp.verify'),
             'publicUrlBase' => url('/c'),
             'subscribedFields' => self::SUBSCRIBED_FIELDS,
             'checks' => $checks,
+            'canTestConnection' => $driver === 'cloud' && collect(self::CONNECTION_CREDENTIALS)
+                ->every(fn (string $key): bool => filled(config("services.whatsapp.{$key}"))),
         ]);
     }
 }

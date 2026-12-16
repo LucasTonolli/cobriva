@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\WhatsAppApiRequest;
 use App\Support\WhatsApp\CloudApiWhatsAppGateway;
 use App\Support\WhatsApp\TemplateDefinition;
 use App\Support\WhatsApp\TemplateMessage;
@@ -254,4 +255,100 @@ it('throws a permanent exception when a successful response lacks the wamid', fu
     $exception = catchWhatsAppException(fn () => cloudGateway()->sendTemplate(chargeMessage()));
 
     expect($exception->isTransient())->toBeFalse();
+});
+
+it('records a successful request in the log, without the access token', function () {
+    Http::fake([
+        'graph.facebook.com/v27.0/1111/messages' => Http::response(['messages' => [['id' => 'wamid.HBgN123']]]),
+    ]);
+
+    cloudGateway()->sendTemplate(chargeMessage());
+
+    $logged = WhatsAppApiRequest::query()->sole();
+    expect($logged->operation)->toBe(WhatsAppApiRequest::OPERATION_SEND_TEMPLATE)
+        ->and($logged->method)->toBe('POST')
+        ->and($logged->endpoint)->toBe('1111/messages')
+        ->and($logged->status_code)->toBe(200)
+        ->and($logged->request_body['to'])->toBe('5511912345678')
+        ->and($logged->response_body)->toBe(['messages' => [['id' => 'wamid.HBgN123']]])
+        ->and($logged->duration_ms)->toBeGreaterThanOrEqual(0)
+        ->and($logged->error)->toBeNull()
+        ->and(json_encode($logged->getAttributes()))->not->toContain('test-token');
+});
+
+it('records a request Meta rejected, with the Meta error', function () {
+    Http::fake([
+        'graph.facebook.com/v27.0/1111/messages' => Http::response([
+            'error' => ['message' => '(#132001) Template name does not exist in the translation', 'code' => 132001],
+        ], 404),
+    ]);
+
+    catchWhatsAppException(fn () => cloudGateway()->sendTemplate(chargeMessage()));
+
+    $logged = WhatsAppApiRequest::query()->sole();
+    expect($logged->status_code)->toBe(404)
+        ->and($logged->response_body['error']['code'])->toBe(132001)
+        ->and($logged->error)->toBe('(#132001) Template name does not exist in the translation');
+});
+
+it('records a request that never reached Meta', function () {
+    Http::fake([
+        'graph.facebook.com/v27.0/1111/messages' => Http::failedConnection(),
+    ]);
+
+    catchWhatsAppException(fn () => cloudGateway()->sendTemplate(chargeMessage()));
+
+    $logged = WhatsAppApiRequest::query()->sole();
+    expect($logged->status_code)->toBeNull()
+        ->and($logged->response_body)->toBeNull()
+        ->and($logged->error)->toBe('Could not reach the WhatsApp Cloud API.');
+});
+
+it('keeps a non-JSON response body as raw text', function () {
+    Http::fake([
+        'graph.facebook.com/v27.0/1111/messages' => Http::response('Bad Gateway', 502),
+    ]);
+
+    catchWhatsAppException(fn () => cloudGateway()->sendTemplate(chargeMessage()));
+
+    expect(WhatsAppApiRequest::query()->sole()->response_body)->toBe(['raw' => 'Bad Gateway']);
+});
+
+it('checks the connection by reading the number and the account, without sending anything', function () {
+    Http::fake([
+        'graph.facebook.com/v27.0/1111*' => Http::response([
+            'display_phone_number' => '+55 11 91234-5678',
+            'verified_name' => 'Cobriva',
+            'quality_rating' => 'GREEN',
+            'id' => '1111',
+        ]),
+        'graph.facebook.com/v27.0/2222*' => Http::response(['id' => '2222', 'name' => 'Cobriva WABA']),
+    ]);
+
+    $check = cloudGateway()->checkConnection();
+
+    expect($check->displayPhoneNumber)->toBe('+55 11 91234-5678')
+        ->and($check->verifiedName)->toBe('Cobriva')
+        ->and($check->qualityRating)->toBe('GREEN')
+        ->and($check->businessAccountName)->toBe('Cobriva WABA');
+    Http::assertSentCount(2);
+    Http::assertSent(fn (Request $request): bool => $request->method() === 'GET'
+        && $request->url() === 'https://graph.facebook.com/v27.0/1111?fields=display_phone_number%2Cverified_name%2Cquality_rating');
+    Http::assertSent(fn (Request $request): bool => $request->method() === 'GET'
+        && $request->url() === 'https://graph.facebook.com/v27.0/2222?fields=id%2Cname');
+    expect(WhatsAppApiRequest::query()->pluck('operation')->all())
+        ->toBe([WhatsAppApiRequest::OPERATION_CONNECTION_CHECK, WhatsAppApiRequest::OPERATION_CONNECTION_CHECK]);
+});
+
+it('fails the connection check with the Meta error when the token is invalid', function () {
+    Http::fake([
+        'graph.facebook.com/v27.0/1111*' => Http::response([
+            'error' => ['message' => 'Invalid OAuth access token.', 'type' => 'OAuthException', 'code' => 190],
+        ], 401),
+    ]);
+
+    $exception = catchWhatsAppException(fn () => cloudGateway()->checkConnection());
+
+    expect($exception->errorCode)->toBe(190)
+        ->and($exception->getMessage())->toBe('Invalid OAuth access token.');
 });

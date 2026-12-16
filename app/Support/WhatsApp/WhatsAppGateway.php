@@ -27,4 +27,11 @@ interface WhatsAppGateway
      * @throws WhatsAppException
      */
     public function templateStatus(string $templateId): TemplateStatus;
+
+    /**
+     * Read the configured number and WhatsApp Business account, without sending anything.
+     *
+     * @throws WhatsAppException
+     */
+    public function checkConnection(): ConnectionCheck;
 }
