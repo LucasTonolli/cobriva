@@ -4,6 +4,7 @@ import Cog from '@primeicons/vue/cog';
 import FileEdit from '@primeicons/vue/file-edit';
 import List from '@primeicons/vue/list';
 import MoneyBill from '@primeicons/vue/money-bill';
+import Send from '@primeicons/vue/send';
 import Users from '@primeicons/vue/users';
 import WhatsApp from '@primeicons/vue/whatsapp';
 import { Link, usePage } from '@inertiajs/vue3';
@@ -17,6 +18,7 @@ import { whatsapp as whatsAppIntegration } from '@/routes/integration';
 import { index as settings } from '@/routes/settings';
 import { index as templates } from '@/routes/templates';
 import { index as webhookEvents } from '@/routes/webhook-events';
+import { index as whatsAppRequests } from '@/routes/whatsapp-requests';
 import type { NavItem } from '@/types';
 
 defineEmits<{
@@ -36,6 +38,7 @@ const items = computed<NavItem[]>(() => [
         badge: page.props.inboxUnreadCount,
     },
     { title: 'Log de webhooks', href: webhookEvents(), icon: List },
+    { title: 'Log da Cloud API', href: whatsAppRequests(), icon: Send },
     {
         title: 'Integração WhatsApp',
         href: whatsAppIntegration(),

@@ -77,6 +77,18 @@ final class FakeWhatsAppGateway implements WhatsAppGateway
             ?? throw WhatsAppException::permanent("Template [{$templateId}] does not exist.", 400, 100);
     }
 
+    public function checkConnection(): ConnectionCheck
+    {
+        $this->throwPendingFailure();
+
+        return new ConnectionCheck(
+            displayPhoneNumber: '+55 11 90000-0000',
+            verifiedName: 'Cobriva (teste)',
+            qualityRating: 'GREEN',
+            businessAccountName: 'Cobriva (teste)',
+        );
+    }
+
     /**
      * Set the status that the next status checks of a template return, e.g. to simulate an approval.
      */

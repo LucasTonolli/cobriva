@@ -1,6 +1,6 @@
 # Cobriva — Arquitetura
 
-> Versão 1.7 · 16/12/2026 · Status: **aprovada**
+> Versão 1.8 · 16/12/2026 · Status: **aprovada**
 > Baseado em `docs/project.md` v1.11. Os pontos marcados com **[D#]** estão detalhados na seção 10, com prós e contras.
 
 ## 1. Visão geral
@@ -36,7 +36,7 @@ Organização por domínio dentro do Laravel, sem pacotes separados:
 | **Pix**          | Geração do payload BR Code estático (Copia e Cola) e do QR code em SVG.                                                 |
 | **PublicCharge** | Página pública da cobrança (`/c/{token}`), fora da autenticação.                                                        |
 | **Templates**    | Criação, versão, submissão à Meta, status e template ativo.                                                             |
-| **Messaging**    | Cliente da Cloud API, envio de e-mail (Mailable), jobs de envio e registro das tentativas.                              |
+| **Messaging**    | Cliente da Cloud API (com log das requisições), envio de e-mail (Mailable), jobs de envio e registro das tentativas.    |
 | **Webhooks**     | Verificação, validação de assinatura, registro e despacho dos eventos.                                                  |
 | **Inbox**        | Mensagens recebidas, associação a contatos e marcação de leitura.                                                       |
 
@@ -183,6 +183,21 @@ Registro bruto de todo webhook recebido, para auditoria e depuração **[D6]**.
 | `processed_at` | timestamp, nulo |
 | `error`        | text, nulo      |
 
+### `whatsapp_api_requests`
+
+Registro de toda requisição HTTP real enviada à Cloud API, para depuração **[D6]**. O gateway _fake_ não registra nada, e o token de acesso nunca é guardado.
+
+| Campo           | Tipo        | Observação                                                                  |
+| --------------- | ----------- | --------------------------------------------------------------------------- |
+| `operation`     | string      | `send_template`, `submit_template`, `template_status` ou `connection_check` |
+| `method`        | string      | `GET` ou `POST`                                                             |
+| `endpoint`      | string      | Caminho da Graph API, sem a URL base e a versão                             |
+| `request_body`  | jsonb, nulo | Corpo enviado ou, numa consulta, os parâmetros                              |
+| `status_code`   | int, nulo   | Nulo = sem resposta (falha de conexão)                                      |
+| `response_body` | jsonb, nulo | Corpo da resposta. Resposta que não é JSON fica em `{"raw": "..."}`         |
+| `duration_ms`   | int         |                                                                             |
+| `error`         | text, nulo  | Mensagem de erro da Meta ou da conexão                                      |
+
 ## 4. Fluxo: criar e editar cobrança
 
 1. Validar o contato, o valor, a data e o horário. O horário deve pertencer a `send_slots`, e `scheduled_for` deve estar no futuro (RN05).
@@ -236,7 +251,7 @@ Endpoint único `/webhooks/whatsapp`:
 | Evento                                                     | Efeito                                                                                                                                            |
 | ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Status de mensagem (`sent`, `delivered`, `read`, `failed`) | Atualiza a tentativa pelo `wamid`. **Nunca regride** o status (um `delivered` atrasado não sobrescreve `read`), mas `failed` sempre é registrado. |
-| Mensagem recebida                                          | Cria `inbound_messages` (idempotente pelo `wamid`) e associa ao contato ativo pelo telefone (§3). Mídia: só o tipo e a legenda.                    |
+| Mensagem recebida                                          | Cria `inbound_messages` (idempotente pelo `wamid`) e associa ao contato ativo pelo telefone (§3). Mídia: só o tipo e a legenda.                   |
 | Status de template                                         | Atualiza o status do template (aprovado, rejeitado com motivo, pausado).                                                                          |
 | Mudança de categoria de template                           | Atualiza `meta_category` e exibe alerta se deixar de ser utilidade.                                                                               |
 
@@ -277,7 +292,7 @@ Os valores enviados ao contato (variáveis do template do WhatsApp e resumo do e
 - **Ícones:** `@primeicons/vue`, a biblioteca oficial do PrimeVue, com ícones como componentes SVG importados individualmente.
 - **Sem SSR:** o Inertia renderiza só no navegador (`INERTIA_SSR_ENABLED=false`). O tema do PrimeVue é injetado no navegador, então uma página renderizada no servidor apareceria sem estilo até o app carregar. Como o app fica atrás do login e a página pública é `noindex`, o SSR não traz ganho.
 - **Licença do PrimeVue:** versão 5 sob a Community License gratuita. A chave de licença fica em variável de ambiente, fora do repositório, e é renovada anualmente.
-- Páginas previstas: login, cobranças (lista e formulário), contatos, templates, caixa de entrada, log de webhooks (`/webhook-events`, somente leitura), integração com a Cloud API (`/integration/whatsapp`, guia e situação das credenciais, sem os valores), configurações e a página pública da cobrança (fora do login).
+- Páginas previstas: login, cobranças (lista e formulário), contatos, templates, caixa de entrada, log de webhooks (`/webhook-events`, somente leitura), log da Cloud API (`/whatsapp-requests`, somente leitura), integração com a Cloud API (`/integration/whatsapp`, guia, situação das credenciais sem os valores e teste de conexão sem envio), configurações e a página pública da cobrança (fora do login).
 - O formato de valores, datas e telefones e as cores de estado serão definidos na implementação (`project.md`, seção 13).
 - **Base do projeto:** o repositório foi criado com o starter kit Vue do Laravel. Ele será adaptado: remoção do shadcn-vue e do que estiver fora do escopo, e troca da camada visual para PrimeVue **[D11]**.
 
@@ -305,7 +320,7 @@ Todas aprovadas em 14/12/2026.
 | D3   | Credenciais Meta      | Variáveis de ambiente                                                                                                                                                                                     | Segredos fora do banco; padrão do Laravel Cloud                                           | Trocar o token exige alterar o ambiente, não a UI                                                             |
 | D4 ✔ | Exclusão de contato   | **Aprovado:** soft delete, com unicidade de telefone só entre contatos ativos                                                                                                                             | Preserva o histórico de cobranças e mensagens; o telefone pode ser reaproveitado          | Restauração pode conflitar com contato ativo (bloqueada)                                                      |
 | D5   | Versões de template   | Um registro e um template na Meta por versão                                                                                                                                                              | Simples, histórico claro, evita limites de edição da Meta                                 | Acumula templates antigos na conta Meta                                                                       |
-| D6   | Log bruto de webhooks | Sim, com limpeza diária (09:00 SP) dos eventos com mais de 30 dias                                                                                                                                        | Depuração e reprocessamento                                                               | Volume de dados (pequeno neste uso)                                                                           |
+| D6   | Log bruto de webhooks | Sim, com limpeza diária (09:00 SP) dos eventos com mais de 30 dias. **Ampliada na E9.2:** vale também para o log de requisições à Cloud API                                                               | Depuração e reprocessamento                                                               | Volume de dados (pequeno neste uso)                                                                           |
 | D7   | Gerador Pix           | Implementação própria com testes                                                                                                                                                                          | Sem dependência; formato pequeno e estável                                                | Risco de erro no CRC ou nos campos, mitigado por testes                                                       |
 | D8   | Agendamento           | Comando de hora em hora que envia o que venceu                                                                                                                                                            | Robusto a atrasos; horários mudam sem deploy                                              | Envio pode ocorrer até 1h após o slot se o comando falhar uma vez                                             |
 | D9   | Novas tentativas      | Automáticas só para erros transitórios (até 3)                                                                                                                                                            | Evita falhas por instabilidade momentânea                                                 | Um pouco mais de lógica                                                                                       |

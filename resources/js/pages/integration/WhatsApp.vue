@@ -1,17 +1,22 @@
 <script setup lang="ts">
 import CheckCircle from '@primeicons/vue/check-circle';
 import Copy from '@primeicons/vue/copy';
+import Spinner from '@primeicons/vue/spinner';
+import Sync from '@primeicons/vue/sync';
 import TimesCircle from '@primeicons/vue/times-circle';
-import { Head, Link } from '@inertiajs/vue3';
+import { Head, Link, router, usePage } from '@inertiajs/vue3';
 import Button from 'primevue/button';
 import Message from 'primevue/message';
 import Tag from 'primevue/tag';
-import { computed } from 'vue';
+import { computed, ref } from 'vue';
+import TestWhatsAppConnectionController from '@/actions/App/Http/Controllers/TestWhatsAppConnectionController';
 import PageHeader from '@/components/PageHeader.vue';
 import SectionHeader from '@/components/SectionHeader.vue';
 import { useCopyWithToast } from '@/composables/useCopyWithToast';
 import { index as templatesIndex } from '@/routes/templates';
 import { index as webhookEventsIndex } from '@/routes/webhook-events';
+import { index as whatsAppRequestsIndex } from '@/routes/whatsapp-requests';
+import type { ConnectionCheck } from '@/types/whatsapp-request';
 
 type CredentialCheck = {
     variable: string;
@@ -25,6 +30,7 @@ const props = defineProps<{
     publicUrlBase: string;
     subscribedFields: string[];
     checks: CredentialCheck[];
+    canTestConnection: boolean;
 }>();
 
 const isCloud = computed(() => props.driver === 'cloud');
@@ -37,6 +43,35 @@ const { copy } = useCopyWithToast();
 
 const copyWebhookUrl = (): Promise<void> =>
     copy(props.webhookUrl, 'URL do webhook copiada.');
+
+const page = usePage();
+
+const connectionCheck = computed(
+    () => (page.flash.connectionCheck as ConnectionCheck | undefined) ?? null,
+);
+
+const QUALITY_LABELS: Record<string, string> = {
+    GREEN: 'Alta',
+    YELLOW: 'Média',
+    RED: 'Baixa',
+};
+
+const qualityLabel = (rating: string | null): string =>
+    rating === null ? '—' : (QUALITY_LABELS[rating] ?? rating);
+
+const isTesting = ref(false);
+
+const testConnection = (): void => {
+    router.visit(TestWhatsAppConnectionController(), {
+        preserveScroll: true,
+        onStart: () => {
+            isTesting.value = true;
+        },
+        onFinish: () => {
+            isTesting.value = false;
+        },
+    });
+};
 </script>
 
 <template>
@@ -115,6 +150,64 @@ const copyWebhookUrl = (): Promise<void> =>
                             </span>
                         </li>
                     </ul>
+
+                    <div class="integration__test">
+                        <Button
+                            type="button"
+                            :disabled="!canTestConnection || isTesting"
+                            @click="testConnection"
+                        >
+                            <Spinner
+                                v-if="isTesting"
+                                class="icon-spin"
+                                aria-hidden="true"
+                            />
+                            <Sync v-else aria-hidden="true" />
+                            Testar conexão
+                        </Button>
+                        <p class="integration__hint">
+                            <template v-if="canTestConnection">
+                                Consulta o número e a conta na Meta, sem enviar
+                                mensagem. As requisições aparecem no
+                                <Link :href="whatsAppRequestsIndex()"
+                                    >log da Cloud API</Link
+                                >.
+                            </template>
+                            <template v-else>
+                                Disponível no modo <code>cloud</code>, com
+                                token, ID do número e ID da WABA preenchidos.
+                            </template>
+                        </p>
+                    </div>
+
+                    <dl
+                        v-if="connectionCheck"
+                        class="integration__summary integration__result"
+                        aria-live="polite"
+                    >
+                        <div>
+                            <dt>Nome verificado</dt>
+                            <dd>{{ connectionCheck.verified_name }}</dd>
+                        </div>
+                        <div>
+                            <dt>Número</dt>
+                            <dd class="tabular-nums">
+                                {{ connectionCheck.display_phone_number }}
+                            </dd>
+                        </div>
+                        <div>
+                            <dt>Qualidade</dt>
+                            <dd>
+                                {{
+                                    qualityLabel(connectionCheck.quality_rating)
+                                }}
+                            </dd>
+                        </div>
+                        <div>
+                            <dt>Conta do WhatsApp Business</dt>
+                            <dd>{{ connectionCheck.business_account_name }}</dd>
+                        </div>
+                    </dl>
                 </div>
             </section>
 
@@ -299,6 +392,28 @@ WHATSAPP_VERIFY_TOKEN=…        # texto aleatório criado por você</pre>
     margin-left: auto;
     color: var(--cobriva-text-muted);
     font-size: 0.875rem;
+}
+
+.integration__test {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--cobriva-space-3);
+    padding-top: var(--cobriva-space-4);
+    border-top: 1px solid var(--cobriva-border);
+}
+
+.integration__hint {
+    flex: 1 1 16rem;
+    margin: 0;
+    color: var(--cobriva-text-muted);
+    font-size: 0.875rem;
+}
+
+.integration__result {
+    padding: var(--cobriva-space-4);
+    border-radius: var(--cobriva-radius-md);
+    background: var(--cobriva-surface-muted);
 }
 
 .integration__steps {

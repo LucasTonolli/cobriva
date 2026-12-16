@@ -15,6 +15,7 @@ test('guests are redirected to the login page', function (string $routeName) {
     'templates.index',
     'inbox.index',
     'webhook-events.index',
+    'whatsapp-requests.index',
     'integration.whatsapp',
     'settings.index',
 ]);
@@ -30,6 +31,7 @@ test('authenticated users can visit the MVP areas', function (string $routeName,
     ['templates.index', 'templates/Index'],
     ['inbox.index', 'inbox/Index'],
     ['webhook-events.index', 'webhooks/Index'],
+    ['whatsapp-requests.index', 'whatsapp-requests/Index'],
     ['integration.whatsapp', 'integration/WhatsApp'],
     ['settings.index', 'settings/Index'],
 ]);

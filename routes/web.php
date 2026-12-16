@@ -5,7 +5,9 @@ use App\Http\Controllers\ContactController;
 use App\Http\Controllers\InboxController;
 use App\Http\Controllers\MessageTemplateController;
 use App\Http\Controllers\PublicChargeController;
+use App\Http\Controllers\TestWhatsAppConnectionController;
 use App\Http\Controllers\WebhookEventController;
+use App\Http\Controllers\WhatsAppApiRequestController;
 use App\Http\Controllers\WhatsAppIntegrationController;
 use App\Http\Controllers\WhatsAppWebhookController;
 use App\Http\Middleware\PreventIndexing;
@@ -53,6 +55,13 @@ Route::middleware('auth')->group(function () {
 
     // Guide to connect the WhatsApp Cloud API, with the configuration checklist.
     Route::get('integration/whatsapp', WhatsAppIntegrationController::class)->name('integration.whatsapp');
+    Route::post('integration/whatsapp/test', TestWhatsAppConnectionController::class)
+        ->middleware('throttle:6,1')
+        ->name('integration.whatsapp.test');
+
+    // Read-only log of the requests sent to the Cloud API (D6).
+    Route::get('whatsapp-requests', [WhatsAppApiRequestController::class, 'index'])->name('whatsapp-requests.index');
+    Route::get('whatsapp-requests/{whatsappApiRequest}', [WhatsAppApiRequestController::class, 'show'])->name('whatsapp-requests.show');
 });
 
 require __DIR__.'/settings.php';
