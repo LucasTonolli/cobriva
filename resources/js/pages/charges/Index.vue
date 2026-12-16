@@ -185,7 +185,7 @@ const applyFilters = (): void => {
                     <template #body="{ data }">
                         <Button
                             v-if="(data as Charge).can_pay"
-                            v-tooltip.top="'Marcar como paga'"
+                            v-tooltip.both.top="'Marcar como paga'"
                             type="button"
                             variant="text"
                             severity="success"
@@ -196,7 +196,7 @@ const applyFilters = (): void => {
                         </Button>
                         <Button
                             v-if="(data as Charge).can_cancel"
-                            v-tooltip.top="'Cancelar'"
+                            v-tooltip.both.top="'Cancelar'"
                             type="button"
                             variant="text"
                             severity="danger"
@@ -206,7 +206,7 @@ const applyFilters = (): void => {
                             <Ban aria-hidden="true" />
                         </Button>
                         <Button
-                            v-tooltip.top="'Copiar link'"
+                            v-tooltip.both.top="'Copiar link'"
                             type="button"
                             variant="text"
                             severity="secondary"
