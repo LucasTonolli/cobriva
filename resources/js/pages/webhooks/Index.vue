@@ -6,8 +6,7 @@ import Paginator from 'primevue/paginator';
 import type { PageState } from 'primevue/paginator';
 import Select from 'primevue/select';
 import { computed, ref } from 'vue';
-import SettingsController from '@/actions/App/Http/Controllers/Settings/SettingsController';
-import WebhookEventController from '@/actions/App/Http/Controllers/Settings/WebhookEventController';
+import WebhookEventController from '@/actions/App/Http/Controllers/WebhookEventController';
 import EmptyState from '@/components/EmptyState.vue';
 import PageHeader from '@/components/PageHeader.vue';
 import WebhookEventStatusTag from '@/components/WebhookEventStatusTag.vue';
@@ -69,9 +68,6 @@ const changePage = (event: PageState): void => visit(event.page + 1);
                 ariaLabel="Filtrar por situação"
                 @change="visit(1)"
             />
-            <Link :href="SettingsController.edit()">
-                Voltar para as configurações
-            </Link>
         </div>
 
         <EmptyState

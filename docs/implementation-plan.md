@@ -1,7 +1,7 @@
 # Cobriva — Plano de Implementação
 
-> Versão 1.2 · 15/12/2026 · Status: **aprovado**
-> Baseado em `docs/project.md` v1.10 e `docs/architecture.md` v1.6.
+> Versão 1.3 · 16/12/2026 · Status: **aprovado**
+> Baseado em `docs/project.md` v1.11 e `docs/architecture.md` v1.7.
 
 ## 1. Princípios
 
@@ -32,7 +32,8 @@ flowchart LR
     E8 --> E81[E8.1 Log de webhooks]
     E81 --> E10
     E2 --> E9
-    E9 --> E10[E10 Validação real e go-live]
+    E9 --> E91[E9.1 Ajustes de interface]
+    E91 --> E10[E10 Validação real e go-live]
     E4 --> E41[E4.1 Página pública]
     E41 --> E7
     E7 --> E71[E7.1 Envio por e-mail]
@@ -205,7 +206,7 @@ E1, E2, E3 e E5 podem andar em paralelo depois da E0. **V1** é uma tarefa manua
 
 Tela somente leitura do `webhook_events` (D6), para depurar os webhooks reais na E10. Fora da especificação original e incluída por decisão sua em 15/12/2026.
 
-- Página autenticada em `/settings/webhooks`, com acesso pela área de configurações.
+- Página autenticada em `/webhook-events`, com item próprio no menu. Ficava em `/settings/webhooks` e saiu das configurações na E9.1.
 - Lista dos eventos guardados (últimos 30 dias, conforme a retenção da E8), mais recentes primeiro, com paginação: recebimento (dd/mm/aaaa hh:mm, no fuso de SP), tipo e situação (processado, pendente ou com erro).
 - Filtro pela situação.
 - Detalhe do evento com o payload JSON formatado e a mensagem de erro, quando houver.
@@ -224,6 +225,20 @@ Tela somente leitura do `webhook_events` (D6), para depurar os webhooks reais na
 - Contador de não lidas e marcação `seen_at`.
 
 **Pronto quando:** há testes de associação (incluindo nono dígito e contato excluído), de mensagem de mídia e de idempotência, e a interface mostra o contador corretamente.
+
+### E9.1 — Ajustes de interface
+
+Ajustes de uso pedidos depois da E9, fora da especificação original e incluídos por decisão sua em 16/12/2026.
+
+- **Log de webhooks separado das configurações:** item próprio no menu, em `/webhook-events`. A página de configurações fica só com o recebedor Pix e os horários.
+- **Página de integração com a Cloud API** (`/integration/whatsapp`, item no menu):
+    - passo a passo para conectar a Meta (app, WABA, número, token permanente, chave secreta, variáveis de ambiente, webhook e template);
+    - URL do webhook pronta para copiar e campos a assinar;
+    - situação do ambiente: modo de envio (`fake` ou `cloud`) e quais variáveis `WHATSAPP_*` estão preenchidas, sem nunca exibir os valores.
+- **Ações na lista de cobranças:** marcar como paga e cancelar, com a mesma confirmação da tela da cobrança, só quando a cobrança permite. A lista e os filtros continuam depois da ação.
+- **Voltar padronizado:** nas telas abertas a partir de uma lista (cobrança, formulário da cobrança, conversa da caixa de entrada e detalhe do webhook), um link com seta acima do título leva de volta.
+
+**Pronto quando:** há testes de acesso só com login para as páginas novas e de que a página de integração informa a situação das credenciais sem expor os valores, e os testes existentes continuam passando.
 
 ### E10 — Validação real e go-live
 
@@ -245,6 +260,8 @@ Tela somente leitura do `webhook_events` (D6), para depurar os webhooks reais na
 3. Guardar _payloads_ reais de webhook para usar como _fixtures_ nas entregas E8 e E9. As _fixtures_ da E8 (`tests/Fixtures/whatsapp/`) foram montadas a partir dos exemplos da documentação da Meta e devem ser trocadas pelas reais antes da E10.
 
 ### V2 — Configuração de e-mail (você)
+
+**Concluída em 16/12/2026:** envio pela Zoho e _Reply-To_ no e-mail pessoal.
 
 1. Escolher o provedor de e-mail transacional e o domínio remetente.
 2. Configurar SPF e DKIM (e, de preferência, DMARC) no DNS do domínio.

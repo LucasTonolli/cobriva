@@ -1,7 +1,7 @@
 # Cobriva — Arquitetura
 
-> Versão 1.6 · 15/12/2026 · Status: **aprovada**
-> Baseado em `docs/project.md` v1.10. Os pontos marcados com **[D#]** estão detalhados na seção 10, com prós e contras.
+> Versão 1.7 · 16/12/2026 · Status: **aprovada**
+> Baseado em `docs/project.md` v1.11. Os pontos marcados com **[D#]** estão detalhados na seção 10, com prós e contras.
 
 ## 1. Visão geral
 
@@ -277,7 +277,7 @@ Os valores enviados ao contato (variáveis do template do WhatsApp e resumo do e
 - **Ícones:** `@primeicons/vue`, a biblioteca oficial do PrimeVue, com ícones como componentes SVG importados individualmente.
 - **Sem SSR:** o Inertia renderiza só no navegador (`INERTIA_SSR_ENABLED=false`). O tema do PrimeVue é injetado no navegador, então uma página renderizada no servidor apareceria sem estilo até o app carregar. Como o app fica atrás do login e a página pública é `noindex`, o SSR não traz ganho.
 - **Licença do PrimeVue:** versão 5 sob a Community License gratuita. A chave de licença fica em variável de ambiente, fora do repositório, e é renovada anualmente.
-- Páginas previstas: login, cobranças (lista e formulário), contatos, templates, caixa de entrada, configurações (com o log de webhooks em `/settings/webhooks`, somente leitura) e a página pública da cobrança (fora do login).
+- Páginas previstas: login, cobranças (lista e formulário), contatos, templates, caixa de entrada, log de webhooks (`/webhook-events`, somente leitura), integração com a Cloud API (`/integration/whatsapp`, guia e situação das credenciais, sem os valores), configurações e a página pública da cobrança (fora do login).
 - O formato de valores, datas e telefones e as cores de estado serão definidos na implementação (`project.md`, seção 13).
 - **Base do projeto:** o repositório foi criado com o starter kit Vue do Laravel. Ele será adaptado: remoção do shadcn-vue e do que estiver fora do escopo, e troca da camada visual para PrimeVue **[D11]**.
 
