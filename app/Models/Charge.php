@@ -186,6 +186,28 @@ class Charge extends Model
     }
 
     /**
+     * Determine whether the charge can be sent now, ahead of its schedule: pending and not yet sent (RN22).
+     */
+    public function canBeSentNow(): bool
+    {
+        return $this->isPending() && $this->latestDispatch === null;
+    }
+
+    /**
+     * Move the send to this moment, outside the fixed slots if need be (RN22).
+     */
+    public function rescheduleToNow(): void
+    {
+        $now = now(self::displayTimezone());
+
+        $this->forceFill([
+            'send_date' => $now->toDateString(),
+            'send_slot' => $now->format('H:i'),
+            'scheduled_for' => $now->copy()->utc(),
+        ])->save();
+    }
+
+    /**
      * Get the values of the template variables, formatted for the contact.
      *
      * @return array{nome: string, descricao: string, valor: string, vencimento: string}

@@ -52,6 +52,7 @@ test('guests cannot see or change charges', function (string $method, string $ro
     'pay' => ['patch', 'charges.pay'],
     'cancel' => ['patch', 'charges.cancel'],
     'resend' => ['post', 'charges.resend'],
+    'send now' => ['post', 'charges.send-now'],
 ]);
 
 test('a charge is created pending, with the schedule in UTC and the Pix payload', function () {
@@ -686,6 +687,61 @@ test('the resend is refused unless the charge is pending and its last send faile
     'sent' => ['pending', 'sent'],
     'paid after a failure' => ['paid', 'failed'],
     'canceled after a failure' => ['canceled', 'failed'],
+]);
+
+test('a scheduled charge is sent now, with the send moved to this moment, and only once', function () {
+    $this->travelTo(Carbon::parse('2027-03-10 17:37', 'UTC'));
+    MessageTemplate::factory()->active()->create();
+    $charge = Charge::factory()->create(['send_date' => '2027-03-15', 'send_slot' => '09:00']);
+    $charge->schedule();
+    $charge->save();
+    $user = User::factory()->create();
+
+    $this->actingAs($user)
+        ->get(route('charges.show', $charge))
+        ->assertInertia(fn (Assert $page) => $page->where('charge.can_send_now', true));
+
+    $this->actingAs($user)
+        ->from(route('charges.index'))
+        ->post(route('charges.send-now', $charge))
+        ->assertRedirect(route('charges.index'))
+        ->assertInertiaFlash('toast.message', 'Envio solicitado.');
+
+    $charge->refresh();
+    expect($charge->send_date->toDateString())->toBe('2027-03-10')
+        ->and($charge->send_slot)->toBe('14:37')
+        ->and($charge->scheduled_for->equalTo(Carbon::parse('2027-03-10 17:37', 'UTC')))->toBeTrue()
+        ->and($charge->dispatches()->sole()->status)->toBe(ChargeDispatchStatus::Sent);
+
+    $this->artisan('charges:send-due')->assertSuccessful();
+
+    expect($charge->dispatches()->count())->toBe(1);
+});
+
+test('sending now is refused unless the charge is pending and was not sent yet', function (string $chargeState, ?string $dispatchState) {
+    MessageTemplate::factory()->active()->create();
+    $charge = Charge::factory()->{$chargeState}()->create(['send_date' => '2027-03-15', 'send_slot' => '09:00']);
+
+    if ($dispatchState !== null) {
+        ChargeDispatch::factory()->for($charge)->{$dispatchState}()->create();
+    }
+
+    $attempts = $charge->dispatches()->count();
+
+    $this->actingAs(User::factory()->create())
+        ->post(route('charges.send-now', $charge))
+        ->assertRedirect(route('charges.show', $charge))
+        ->assertInertiaFlash('toast.message', 'Só cobranças agendadas e ainda não enviadas podem ser enviadas agora.');
+
+    $charge->refresh();
+    expect($charge->dispatches()->count())->toBe($attempts)
+        ->and($charge->send_date->toDateString())->toBe('2027-03-15')
+        ->and($charge->send_slot)->toBe('09:00');
+})->with([
+    'sent' => ['pending', 'sent'],
+    'failed' => ['pending', 'failed'],
+    'paid' => ['paid', null],
+    'canceled' => ['canceled', null],
 ]);
 
 test('the charge page shows the Pix code without the contact phone or e-mail', function () {

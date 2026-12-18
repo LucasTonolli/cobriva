@@ -174,6 +174,24 @@ class ChargeController extends Controller
     }
 
     /**
+     * Send a scheduled charge now, moving its send date and slot to this moment (RN22).
+     */
+    public function sendNow(Charge $charge): RedirectResponse
+    {
+        if (! $charge->canBeSentNow()) {
+            return $this->refuse($charge, __('Only scheduled charges that were not sent yet can be sent now.'));
+        }
+
+        $charge->rescheduleToNow();
+
+        SendCharge::dispatch($charge);
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('Send requested.')]);
+
+        return back();
+    }
+
+    /**
      * Go back to the charge with an error toast.
      */
     private function refuse(Charge $charge, string $message): RedirectResponse
@@ -254,6 +272,7 @@ class ChargeController extends Controller
             'can_pay' => $charge->isPending(),
             'can_cancel' => $charge->isPending(),
             'can_resend' => $charge->canBeResent(),
+            'can_send_now' => $charge->canBeSentNow(),
         ];
     }
 }

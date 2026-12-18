@@ -253,6 +253,17 @@ Ferramentas de depuração para a E10, fora da especificação original e inclu�
 
 **Pronto quando:** há testes do registro (sucesso, erro da Meta, falha de conexão, sem o token), de acesso só com login, da lista (ordem, paginação e filtro), do detalhe, da limpeza e do teste de conexão (sucesso, erro da Meta, credenciais faltando e modo de teste), sem chamadas reais à Meta.
 
+### E9.3 — Enviar agora
+
+Envio imediato de uma cobrança agendada (RN22), fora da especificação original e incluído por decisão sua em 18/12/2026.
+
+- Botão "Enviar agora", com confirmação, na tela da cobrança e nas ações da lista, só para cobranças pendentes ainda sem tentativa de envio.
+- A data e o horário de envio passam a ser o momento do pedido (no fuso de SP), mesmo fora dos horários fixos, e a cobrança entra na fila pelo mesmo job do envio agendado.
+- Sem envio duplicado se o agendador também pegar a cobrança.
+- O cadastro continua exigindo data e um dos horários fixos (RN05).
+
+**Pronto quando:** há testes de acesso só com login, do envio agora (tentativa criada e data e horário atualizados), da recusa para cobranças já enviadas, com falha, pagas ou canceladas, e da ausência de envio duplicado pelo agendador.
+
 ### E10 — Validação real e go-live
 
 **Depende de V1.**
