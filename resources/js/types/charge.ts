@@ -35,6 +35,8 @@ export type Charge = {
     can_cancel: boolean;
     /** A pending charge whose latest send attempt failed (RN08). */
     can_resend: boolean;
+    /** A pending charge not yet sent, which can be sent ahead of its schedule (RN22). */
+    can_send_now: boolean;
 };
 
 export type ChargeWithPix = Charge & {

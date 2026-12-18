@@ -32,6 +32,7 @@ Route::middleware('auth')->group(function () {
     Route::patch('charges/{charge}/pay', [ChargeController::class, 'pay'])->name('charges.pay');
     Route::patch('charges/{charge}/cancel', [ChargeController::class, 'cancel'])->name('charges.cancel');
     Route::post('charges/{charge}/resend', [ChargeController::class, 'resend'])->name('charges.resend');
+    Route::post('charges/{charge}/send-now', [ChargeController::class, 'sendNow'])->name('charges.send-now');
     Route::resource('contacts', ContactController::class)->only(['index', 'store', 'update', 'destroy']);
     Route::patch('contacts/{contact}/restore', [ContactController::class, 'restore'])
         ->withTrashed()

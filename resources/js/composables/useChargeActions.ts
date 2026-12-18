@@ -7,6 +7,7 @@ import type { Charge } from '@/types/charge';
 export type UseChargeActionsReturn = {
     confirmPay: (charge: Charge) => void;
     confirmCancel: (charge: Charge) => void;
+    confirmSendNow: (charge: Charge) => void;
 };
 
 const rejectProps = {
@@ -16,7 +17,7 @@ const rejectProps = {
 };
 
 /**
- * Final actions of a charge (mark as paid, cancel), each behind a confirmation.
+ * Actions of a charge (mark as paid, cancel, send now), each behind a confirmation.
  * The server redirects back, so the user stays on the page they acted from.
  */
 export function useChargeActions(): UseChargeActionsReturn {
@@ -50,5 +51,19 @@ export function useChargeActions(): UseChargeActionsReturn {
         });
     };
 
-    return { confirmPay, confirmCancel };
+    const confirmSendNow = (charge: Charge): void => {
+        confirm.require({
+            header: 'Enviar agora',
+            message: `Enviar agora a cobrança "${charge.description}" para ${charge.contact.name}? A data e o horário de envio passam a ser o momento atual.`,
+            rejectProps,
+            acceptProps: { label: 'Enviar agora' },
+            accept: () => {
+                router.visit(ChargeController.sendNow(charge.id), {
+                    preserveScroll: true,
+                });
+            },
+        });
+    };
+
+    return { confirmPay, confirmCancel, confirmSendNow };
 }

@@ -128,7 +128,7 @@ Cobrar alguém manualmente exige lembrar a data, redigir a mensagem, gerar o có
 
 No canal e-mail, apenas Agendada, Enviada e Falhou se aplicam (RN17).
 
-**RN05 — Envio no futuro.** A combinação de data e horário de envio deve estar no futuro no momento do agendamento. O horário precisa ser um dos horários fixos da configuração.
+**RN05 — Envio no futuro.** A combinação de data e horário de envio deve estar no futuro no momento do agendamento. O horário precisa ser um dos horários fixos da configuração. A exceção é o envio imediato (RN22).
 
 **RN06 — Edição.** Uma cobrança só pode ser editada enquanto o envio estiver agendado. Depois do envio, apenas o estado financeiro pode mudar.
 
@@ -166,6 +166,8 @@ No canal e-mail, apenas Agendada, Enviada e Falhou se aplicam (RN17).
 **RN20 — Chave específica.** A chave específica passa pela mesma validação e normalização por tipo da chave padrão. O nome e a cidade do recebedor vêm sempre das configurações, porque a chave específica é sempre do próprio usuário. A tela da cobrança indica claramente quando uma chave específica está em uso.
 
 **RN21 — Payload fixo.** O código Pix é gerado ao salvar a cobrança e não muda depois. Alterar a chave padrão ou os dados do recebedor nas configurações não afeta cobranças existentes. Só a edição da própria cobrança, permitida enquanto o envio estiver agendado (RN06), gera um novo código.
+
+**RN22 — Envio imediato.** Uma cobrança agendada (pendente e sem tentativas de envio) pode ser enviada na hora, sem esperar o horário previsto. A data e o horário de envio passam a ser o momento do pedido, sem exigir um dos horários fixos nem a janela do agendador. Depois disso, valem as mesmas regras do envio agendado (RN12, RN16 e RN17).
 
 ## 7. Fora do escopo do MVP (evoluções possíveis)
 

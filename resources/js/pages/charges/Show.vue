@@ -6,6 +6,7 @@ import ExternalLink from '@primeicons/vue/external-link';
 import LinkIcon from '@primeicons/vue/link';
 import Pencil from '@primeicons/vue/pencil';
 import Replay from '@primeicons/vue/replay';
+import Send from '@primeicons/vue/send';
 import { Head, Link, router } from '@inertiajs/vue3';
 import Button from 'primevue/button';
 import Message from 'primevue/message';
@@ -27,7 +28,7 @@ const props = defineProps<{
 
 const confirm = useConfirm();
 
-const { confirmPay, confirmCancel } = useChargeActions();
+const { confirmPay, confirmCancel, confirmSendNow } = useChargeActions();
 
 const { copy } = useCopyWithToast();
 
@@ -112,6 +113,15 @@ const confirmResend = (): void => {
                 >
                     <Replay aria-hidden="true" />
                     Reenviar
+                </Button>
+                <Button
+                    v-if="charge.can_send_now"
+                    type="button"
+                    variant="outlined"
+                    @click="confirmSendNow(charge)"
+                >
+                    <Send aria-hidden="true" />
+                    Enviar agora
                 </Button>
                 <Button
                     v-if="charge.can_cancel"

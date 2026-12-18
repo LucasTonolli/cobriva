@@ -3,6 +3,7 @@ import Ban from '@primeicons/vue/ban';
 import Check from '@primeicons/vue/check';
 import LinkIcon from '@primeicons/vue/link';
 import Plus from '@primeicons/vue/plus';
+import Send from '@primeicons/vue/send';
 import { Head, Link, router } from '@inertiajs/vue3';
 import Button from 'primevue/button';
 import Column from 'primevue/column';
@@ -45,7 +46,7 @@ const isFiltered = computed(
     () => props.filters.status !== null || props.filters.send_status !== null,
 );
 
-const { confirmPay, confirmCancel } = useChargeActions();
+const { confirmPay, confirmCancel, confirmSendNow } = useChargeActions();
 
 const { copy } = useCopyWithToast();
 
@@ -183,6 +184,16 @@ const applyFilters = (): void => {
                 </Column>
                 <Column header="Ações" class="charges__actions-column">
                     <template #body="{ data }">
+                        <Button
+                            v-if="(data as Charge).can_send_now"
+                            v-tooltip.both.top="'Enviar agora'"
+                            type="button"
+                            variant="text"
+                            :aria-label="`Enviar agora a cobrança ${(data as Charge).description}`"
+                            @click="confirmSendNow(data as Charge)"
+                        >
+                            <Send aria-hidden="true" />
+                        </Button>
                         <Button
                             v-if="(data as Charge).can_pay"
                             v-tooltip.both.top="'Marcar como paga'"

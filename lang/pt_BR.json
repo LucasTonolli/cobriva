@@ -281,6 +281,8 @@
     "Unexpected error.": "Erro inesperado.",
     "Only pending charges whose send failed can be sent again.": "Só cobranças pendentes com envio falho podem ser reenviadas.",
     "Resend requested.": "Reenvio solicitado.",
+    "Send requested.": "Envio solicitado.",
+    "Only scheduled charges that were not sent yet can be sent now.": "Só cobranças agendadas e ainda não enviadas podem ser enviadas agora.",
     "WhatsApp": "WhatsApp",
     "channel": "canal",
     "The contact has no e-mail.": "O contato não tem e-mail.",
