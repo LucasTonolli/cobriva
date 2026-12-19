@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { Head } from '@inertiajs/vue3';
+import AppFooter from '@/components/AppFooter.vue';
 </script>
 
 <template>
@@ -18,6 +19,7 @@ import { Head } from '@inertiajs/vue3';
             <p class="public-layout__tagline text-muted">
                 Cobranças no automático.
             </p>
+            <AppFooter />
         </main>
     </div>
 </template>

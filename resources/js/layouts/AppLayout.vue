@@ -4,6 +4,7 @@ import Button from 'primevue/button';
 import ConfirmDialog from 'primevue/confirmdialog';
 import Drawer from 'primevue/drawer';
 import { ref } from 'vue';
+import AppFooter from '@/components/AppFooter.vue';
 import AppLogo from '@/components/AppLogo.vue';
 import AppNavigation from '@/components/AppNavigation.vue';
 import FlashToasts from '@/components/FlashToasts.vue';
@@ -46,6 +47,8 @@ const isDrawerOpen = ref(false);
             <main class="app-layout__content">
                 <slot />
             </main>
+
+            <AppFooter class="app-layout__footer" />
         </div>
     </div>
 </template>
@@ -94,9 +97,15 @@ const isDrawerOpen = ref(false);
 }
 
 .app-layout__content {
+    flex: 1;
     width: 100%;
     max-width: 72rem;
     padding: var(--cobriva-space-6) var(--cobriva-space-4);
+}
+
+.app-layout__footer {
+    padding: var(--cobriva-space-4);
+    border-top: 1px solid var(--cobriva-border);
 }
 
 @media (min-width: 1024px) {

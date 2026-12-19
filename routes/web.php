@@ -16,10 +16,13 @@ use Illuminate\Support\Facades\Route;
 
 Route::redirect('/', '/charges')->name('home');
 
-// Public page of a charge, the only interface route outside the login (RN18, RN19).
+// Public page of a charge, outside the login (RN18, RN19).
 Route::get('c/{token}', PublicChargeController::class)
     ->middleware([PreventIndexing::class, 'throttle:public-charge'])
     ->name('public-charges.show');
+
+// Privacy policy, linked from the footer of every page.
+Route::inertia('privacy', 'public/Privacy')->name('privacy');
 
 // WhatsApp webhooks: Meta's subscription check and the signed notifications.
 Route::get('webhooks/whatsapp', [WhatsAppWebhookController::class, 'verify'])->name('webhooks.whatsapp.verify');

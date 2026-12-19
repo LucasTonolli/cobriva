@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import Card from 'primevue/card';
+import AppFooter from '@/components/AppFooter.vue';
 import AppLogo from '@/components/AppLogo.vue';
 import FlashToasts from '@/components/FlashToasts.vue';
 
@@ -28,6 +29,7 @@ const { title = '', description = '' } = defineProps<{
             <p class="auth-layout__tagline text-muted">
                 Cobranças no automático.
             </p>
+            <AppFooter />
         </main>
     </div>
 </template>

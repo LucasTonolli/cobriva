@@ -52,7 +52,7 @@ O `docs/idea.md` é apenas registro histórico e **não** é normativo.
 - **Idioma do código:** inglês para tudo (classes, métodos, variáveis, tabelas, colunas, rotas, nomes de casos de enums, testes e commits). **Exceção: os valores dos estados são em português**, conforme o `docs/architecture.md`. Exemplo: `case Pending = 'pendente';`, `case UnderReview = 'em_analise';`.
 - **WhatsApp:** sempre via a interface `WhatsAppGateway`. Nos testes, use o gateway _fake_ ou `Http::fake`. Nunca chame a Meta de verdade em testes.
 - **E-mail:** Mailable do Laravel com view Blade fixa. Nos testes, use `Mail::fake`. O canal de envio de cada cobrança está em `channel` (`whatsapp` ou `email`).
-- **Página pública** (`/c/{token}`): é a única tela fora do login. Nunca exponha telefone, e-mail ou outros dados do contato nela, e mantenha `noindex` e o limite de acessos.
+- **Página pública** (`/c/{token}`): é, com a política de privacidade (`/privacy`), a única tela fora do login. Nunca exponha telefone, e-mail ou outros dados do contato nela, e mantenha `noindex` e o limite de acessos.
 - **Segredos:** apenas em variáveis de ambiente. Nunca em código, seeders ou logs.
 
 ## Comandos
